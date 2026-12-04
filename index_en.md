@@ -64,9 +64,7 @@
 
 > ### How to provide script error log?
 > 
-> 1. Turn on the script debugging switch first:
->    - v2023.04.08.1 or later, add `?whoami=F9y4ng` or `&whoami=F9y4ng` to the URL to enable debugging mode.
->    - To use the old version, you need to change the code from `const IS_OPEN_DEBUG = false` to `true` at about line 54 and save.
+> 1. Turn on the script debugging switch first: add `?whoami=F9y4ng` or `&whoami=F9y4ng` to the URL to enable debugging mode.
 > 2. Press **F12** in the browser to open the console, refresh, operate until the problem is reproduced, right-click in the console margin and select **Save As...**.
 > 3. Use **Bug report** and upload the saved log file to [Github ISSUES](https://github.com/F9y4ng/GreasyFork-Scripts/issues)。
 > 4. During daily use, do not turn on the script debugging switch to avoid slow script executing or page lagging.
