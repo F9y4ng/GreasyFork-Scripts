@@ -5,7 +5,7 @@
 // @name:zh-TW         優雅的搜尋引擎助手
 // @name:ru            Помощник поисковой системы
 // @name:ja            優雅な検索エンジン助手
-// @version            2026.11.07.1
+// @version            2026.12.05.1
 // @author             F9y4ng
 // @description        Alias "Search Engine Assistant", le script aide à la navigation entre les moteurs de recherche, à la personnalisation des préférences, à la mise en évidence des mots-clés, à l'élimination des redirections et des publicités et au filtrage des résultats. Compatible avec Baidu, Google, Bing, Duckduckgo, Yandex, Sogou, Qwant, Ecosia, Startpage, Brave, Yahoo, Yep, Mojeek, searXNG et bien d'autres moteurs de recherche célèbres.
 // @description:en     "Elegant search engine assistant" allows switching between engines; supports custom engines, keyword highlighting; offers redirect removal, ad blocking, keyword filtering, and auto-updates; compatible with Baidu, Google, Bing, Duckduckgo, Yandex, Sogou, Qwant, Ecosia, Startpage, Brave, Yahoo, Yep, Mojeek, searXNG and more.
@@ -47,6 +47,9 @@
 // @match              *://www.mojeek.com/search*
 // @match              *://au.priv.au/search*
 // @match              *://kagi.com/*?*
+// @match              *://so.qq.com/isearch?*
+// @match              *://so.qq.com/ipics?*
+// @match              *://so.qq.com/idetail?*
 // @match              *://*.google.ad/search?*
 // @match              *://*.google.ae/search?*
 // @match              *://*.google.al/search?*
@@ -258,9 +261,8 @@
 // @grant              GM_xmlhttpRequest
 // @grant              GM.xmlHttpRequest
 // @grant              unsafeWindow
-// @note               {"CN":"移除 Yep.com 搜索引擎。","EN":"Removed Yep.com search engine."}
-// @note               {"CN":"优化 Google 搜索结果链接重定向的解析方式","EN":"Improved the parsing approach for Google search result link redirects."}
-// @note               {"CN":"修复代码更新后本地图标的即时生效问题。","EN":"Fixed the issue where local icons took effect immediately after code updates."}
+// @note               {"CN":"新增元宝搜索引擎(so.qq.com)。","EN":"Added Yuanbao(so.qq.com) search engine."}
+// @note               {"CN":"修复搜狗搜索引擎部分频道跳转按钮问题。","EN":"Fixed the jump button on some channels of Sogou.com."}
 // @note               {"CN":"修正一些已知问题，优化代码，优化样式。","EN":"Fixed some known issues, optimized code & style."}
 // @compatible         Edge version≥88 (Compatible Tampermonkey, Violentmonkey)
 // @compatible         Chrome version≥88 (Compatible Tampermonkey, Violentmonkey)
@@ -971,7 +973,7 @@ void (function (ctx, uctx, sctx, searchEngineAssistant, arrayProxy, customFns) {
 
         function handleSuccess(res, url, node) {
           antiResultsFilter && asArray(resultFilters).SomeX(filter => new RegExp(filter, "i").test(res)) &&
-            node.insertAdjacentHTML("beforeend", tTP.createHTML(`<div class="${def.const.filtered}">${res}</div>`)); node.removeAttribute("title");
+          node.insertAdjacentHTML("beforeend", tTP.createHTML(`<div class="${def.const.filtered}">${res}</div>`)); node.removeAttribute("title");
           cachedRequestLinks.set(url, res); setRealLink(node, res); toggleLoadClass(node)?.remove(); DEBUG("Parsed link:", { node, parsed: res, origin: url }); return url;
         }
 
@@ -1245,7 +1247,6 @@ void (function (ctx, uctx, sctx, searchEngineAssistant, arrayProxy, customFns) {
                   : ".sb_adTA .b_adTopIcon_domain .b_icondomian strong,.sb_adTA .b_adTopIcon_container .b_attribution strong,.sb_adTA .sb_adTextInfo .sb_TextCTA .sb_DispAndDesc strong,#b_context .b_ans strong,.sp_requery strong,.sp_recourse strong,.sb_adTA_title_link_cn strong,.b_ad .ad_esltitle ~ div strong,h2 strong,#b_results .b_algo p strong,.b_caption p strong,.b_caption .b_ad_description strong,.b_snippetBigText strong,.recommendationsTableTitle + .b_slideexp strong,.recommendationsTableTitle + table strong,.recommendationsTableTitle + ul strong,.pageRecoContainer .b_module_expansion_control strong,.pageRecoContainer .b_title > strong,.b_rs strong,#dict_ans strong,.b_listnav > .b_ans_stamp > strong,#b_content #ans_nws .na_cnt strong,.b_vidAns strong,.adltwrnmsg strong,.sb_adTA .b_adTopIcon_domain .b_icondomian strong,.b_ad .ad_esltitle~div strong,.recommendationsTableTitle+.b_slideexp strong,.recommendationsTableTitle+table strong,.recommendationsTableTitle+ul strong,.pageRecoContainer .b_title>strong,.b_listnav>.b_ans_stamp>strong",
                 antiRedirectFn: () => {
                   const checkAllRegionsRedirection = () => {
-                    parsingAntiRedirect("Bing", "#b_content li.b_pag a.b_widePag", { forceSelf: true, cleanAttr: ["h"] });
                     parsingAntiRedirect("Bing", "#b_results li:not(.b_pag) a:not([role='button'],.b_widePag):not([href*='.bing.com/ck/a?'])", { useNewTab: true });
                     parsingAntiRedirect("Bing", ".b_scopebar li:is(#b-scopeListItem-conv,#b-scopeListItem-local)>a:not([href*='.bing.com/ck/a?'])", { useNewTab: true });
                     parsingAntiRedirect("Bing", ".b_scopebar li:not(#b-scopeListItem-local,#b-scopeListItem-conv)>a:not([href*='.bing.com/ck/a?'])", { forceSelf: true });
@@ -1292,8 +1293,8 @@ void (function (ctx, uctx, sctx, searchEngineAssistant, arrayProxy, customFns) {
                 imageURL: "https://pic.sogou.com/pics?query=",
                 imageType: ["pics", "d", "v"],
                 splitTypeName: { split: "/", index: 1 },
-                mainSelector: `input#searchBtn,input[type='button'][uigs='search_article'],input[type='submit']:is(.search-btn,.sbtn1)`,
-                buttonCssText: `:host(#${def.const.rndButtonID}){position:var(--position,absolute);top:0;right:var(--right,unset);z-index:99999;display:inline-flex;margin:0;padding:0;width:auto;height:34px;cursor:pointer;-webkit-appearance:none;opacity:var(--opacity,0);justify-content:center;align-items:center;flex-wrap:nowrap}#${def.const.leftButton},#${def.const.rightButton}{display:inline-block;margin:0 3px 0 0;height:34px}input{margin:0;padding:0 18px 1px 18px;height:38px;min-width:100px;border:1px solid #222;border-radius:12px;background:#f5f5f5;color:#000;font-weight:500;font-size:15px;line-height:100%;text-shadow:none;-webkit-text-stroke:0 transparent;cursor:pointer}input:hover{background:#e9f2ff;color:#205aef}.${def.notice.random}_images{margin-top:-1px;height:34px!important;border:1px solid #ababab!important;border-radius:3px!important;background:##fafafa!important}.${def.notice.random}_weixin{margin-top:0;height:34px!important;border:1px solid #00a06a!important;border-radius:2px!important;background:#fff!important;color:#00a06a!important;font-size:15px!important}.${def.notice.random}_weixin:hover{background:#f7fffd!important}`,
+                mainSelector: `input#searchBtn,input[type='submit']:is(.search-btn,.sbtn1),form[role="search"]>div>div[data-image-drop-target="header"]`,
+                buttonCssText: `:host(#${def.const.rndButtonID}){position:var(--position,absolute);top:0;right:var(--right,unset);z-index:99999;display:inline-flex;margin:0;padding:0;width:auto;height:34px;cursor:pointer;-webkit-appearance:none;opacity:var(--opacity,0);justify-content:center;align-items:center;flex-wrap:nowrap}#${def.const.leftButton},#${def.const.rightButton}{display:inline-block;margin:0 3px 0 0;height:34px}input{margin:0;padding:0 18px 1px 18px;height:38px;min-width:100px;border:1px solid #222;border-radius:12px;background:#f5f5f5;color:#000;font-weight:500;font-size:15px;line-height:100%;text-shadow:none;-webkit-text-stroke:0 transparent;cursor:pointer}input:hover{background:#e9f2ff;color:#205aef}.${def.notice.random}_images{margin-top:-1px;height:34px!important;border:1px solid #ababab!important;border-radius:3px!important;background:##fafafa!important}.${def.notice.random}_weixin{margin-top:2px;height:50px!important;padding:0 18px;border:1px solid var(--border-search-input)!important;border-radius:26px!important;background:var(--color-yb-elevated)!important;color:var(--text-primary)!important;font-size:16px!important}.${def.notice.random}_weixin:hover{background:var(--color-yb-container-3-hover)!important}`,
                 resultListProp: { qs: `div.results div.vrwrap,div.results div.rb`, delay: 10 },
                 keywords: "#wrapper em",
                 antiRedirectFn: () =>
@@ -1543,6 +1544,21 @@ void (function (ctx, uctx, sctx, searchEngineAssistant, arrayProxy, customFns) {
                 antiRedirectFn: () => deBounce({ fn: parsingAntiRedirect, delay: 20, timer: "kagi_ar" })("Kagi", "._0_main-search-results div._ext_ub_r a[data-domain][title]", { useNewTab: true }),
                 antiAdsFn: null
               },
+              yuanbao: {
+                siteTypeID: 19,
+                siteButtonName: "元宝搜索",
+                siteNickName: IS_CHN ? "元宝 搜索" : "𝐘𝐮𝐚𝐧𝐁𝐚𝐨",
+                siteHostName: "so.qq.com",
+                webURL: "https://so.qq.com/isearch?query=",
+                imageURL: "https://so.qq.com/ipics?query=",
+                imageType: ["ipics", "idetail"],
+                splitTypeName: { split: "/", index: 1 },
+                mainSelector: `form :is(div[role="presentation"], div.querybox.show-voice)`,
+                overrideCss: ``,
+                buttonCssText: `:host(#${def.const.rndButtonID}){position:absolute;top:0;right:var(--right, -10px);width:auto;z-index:99999;display:block;height:52px}#${def.const.leftButton},#${def.const.rightButton}{display:inline-block;margin:0}input{margin:0;min-width:120px;height:52px;border:1px solid var(--border-search-input, var(--yb-border-search-input, rgba(0, 0, 0, .08)));outline:none;background-color:var(--color-yb-elevated, var(--yb-bg-container));color:var(--color-yb-primary);box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);font-weight:500;font-size:18px;line-height:1.5rem;text-shadow:none;-webkit-text-stroke:0 transparent;cursor:pointer}#${def.const.leftButton} input{padding:10px 15px 10px 20px;border-radius:24px 0 0 24px;margin-right:-3px}#${def.const.rightButton} input{padding:10px 20px 10px 15px;border-radius:0 24px 24px 0}input:hover{background-color:var(--color-yb-container-3-hover,var(--yb-bg-container,#eceeef))}`,
+                resultListProp: { qs: `ol.results>li.js-result-card-data`, delay: 200 }, keywords: ".pc-main em", antiRedirectFn: null,
+                antiAdsFn: () => deBounce({ fn: parseAntiAdvertising, delay: 20, timer: "yuanbao_ad", immed: true })({ selectors: "li.js-result-card-data:has(div.text-yb-h3.font-yb-medium.text-yb-primary)", siteName: "yuanbao" })
+              },
               other: { siteTypeID: 0 }
             },
 
@@ -1550,7 +1566,7 @@ void (function (ctx, uctx, sctx, searchEngineAssistant, arrayProxy, customFns) {
               BAIDU: listSite.baidu.siteTypeID, GOOGLE: listSite.google.siteTypeID, BING: listSite.bing.siteTypeID, DUCKDUCKGO: listSite.duckduckgo.siteTypeID, SOGOU: listSite.sogou.siteTypeID,
               QWANT: listSite.qwant.siteTypeID, YANDEX: listSite.yandex.siteTypeID, SO360: listSite.so360.siteTypeID, TOUTIAO: listSite.toutiao.siteTypeID, KAIFA: listSite.kaifa.siteTypeID,
               ECOSIA: listSite.ecosia.siteTypeID, YAHOO: listSite.yahoo.siteTypeID, INFO: listSite.info.siteTypeID, STARTPAGE: listSite.startpage.siteTypeID, BRAVE: listSite.brave.siteTypeID,
-              MOJEEK: listSite.mojeek.siteTypeID, SEARXNG: listSite.searxng.siteTypeID, KAGI: listSite.kagi.siteTypeID, OTHERS: listSite.other.siteTypeID
+              MOJEEK: listSite.mojeek.siteTypeID, SEARXNG: listSite.searxng.siteTypeID, KAGI: listSite.kagi.siteTypeID, YUANBAO: listSite.yuanbao.siteTypeID, OTHERS: listSite.other.siteTypeID
             },
 
             engineMap = {
@@ -1571,7 +1587,8 @@ void (function (ctx, uctx, sctx, searchEngineAssistant, arrayProxy, customFns) {
               "search\\.brave\\.com$": { siteType: newSiteType.BRAVE, site: listSite.brave },
               "www\\.mojeek\\.com$": { siteType: newSiteType.MOJEEK, site: listSite.mojeek },
               "priv\\.au$": { siteType: newSiteType.SEARXNG, site: listSite.searxng },
-              "kagi\\.com$": { siteType: newSiteType.KAGI, site: listSite.kagi }
+              "kagi\\.com$": { siteType: newSiteType.KAGI, site: listSite.kagi },
+              "so\\.qq\\.com$": { siteType: newSiteType.YUANBAO, site: listSite.yuanbao }
             },
 
             searchProperties = {
@@ -2158,8 +2175,8 @@ void (function (ctx, uctx, sctx, searchEngineAssistant, arrayProxy, customFns) {
                     await sleep(1e2, { instance: true }); if (!target || qS(`#${def.const.rndButtonID}`, target.parentNode)) { return }
                     insertAfter(buttonSection, target); const width = buttonSection.clientWidth || 2e2; buttonSection.style.cssText += `--right:-${width + 10}px;--opacity:1`;
                     qA(`input`, shadow).forEach(node => node.classList.add(`${def.notice.random}_images`));
-                  } else if (currentSearchType === "weixin") {
-                    insertAfter(buttonSection, target); buttonSection.style.cssText += "--position:relative;--opacity:1";
+                  } else if (["zixun", "iweixin", "baike"].includes(currentSearchType)) {
+                    insertAfter(buttonSection, target); await sleep(0); const width = buttonSection.clientWidth || 2e2; buttonSection.style.cssText += `--right:-${width + 20}px;--opacity:1`;
                     qA(`input`, shadow).forEach(node => node.classList.add(`${def.notice.random}_weixin`));
                   } else {
                     insertAfter(buttonSection, target); await sleep(0, { instance: true }); const width = buttonSection.clientWidth || 2e2;
@@ -2183,13 +2200,13 @@ void (function (ctx, uctx, sctx, searchEngineAssistant, arrayProxy, customFns) {
               },
               so360: {
                 listTypes: { target: "#main>ul.result", listName: "li", className: "res-list" },
+                clear: () => safeRemoveNode("#side_wrap"),
                 applyButton: async ({ buttonSection, target }) => {
                   const currentSearchType = getUrlParam(currentSite.splitTypeName);
                   if (currentSite.imageType.includes(currentSearchType)) { insertAfter(buttonSection, target); return }
                   target.insertBefore(buttonSection, target.firstElementChild); await sleep(0, { instance: true }); const formWidth = qS(`#ai-input-wrapper`).clientWidth;
                   buttonSection.style.cssText += `--left:${formWidth + 10}px;--border:none;--background:linear-gradient(279deg,#0fb264 -28.74%,#08e5aa 133.43%);--margin:5px 0px 0px 5px;--opacity:1`;
-                },
-                clear: () => safeRemoveNode("#side_wrap")
+                }
               },
               toutiao: {
                 listTypes: { target: "div.s-result-list", listName: "div", className: "result-content" },
@@ -2268,10 +2285,10 @@ void (function (ctx, uctx, sctx, searchEngineAssistant, arrayProxy, customFns) {
                 clear: () => safeRemoveNode("#infoboxes"),
                 applyCookie: () => {
                   (gbCookies.getItem("method") !== "GET" || gbCookies.getItem("results_on_new_tab") !== "1") &&
-                    setPreferences(
-                      { sKey: "method", sValue: "GET", sEnd: 30, sPath: "/" }, { sKey: "results_on_new_tab", sValue: "1", sEnd: 30, sPath: "/" },
-                      { sKey: "theme", sValue: "simple", sEnd: 30, sPath: "/" }, { sKey: "simple_style", sValue: "auto", sEnd: 30, sPath: "/" }
-                    );
+                  setPreferences(
+                    { sKey: "method", sValue: "GET", sEnd: 30, sPath: "/" }, { sKey: "results_on_new_tab", sValue: "1", sEnd: 30, sPath: "/" },
+                    { sKey: "theme", sValue: "simple", sEnd: 30, sPath: "/" }, { sKey: "simple_style", sValue: "auto", sEnd: 30, sPath: "/" }
+                  );
                 },
                 applyButton: ({ buttonSection, target }) => target.appendChild(buttonSection)
               },
@@ -2280,6 +2297,16 @@ void (function (ctx, uctx, sctx, searchEngineAssistant, arrayProxy, customFns) {
                 applyButton: async ({ buttonSection, target }) => {
                   target.appendChild(buttonSection); await sleep(0, { instance: true }); const width = buttonSection.clientWidth || 2e2;
                   buttonSection.style.setProperty("--right", `-${10 + width}px`);
+                }
+              },
+              yuanbao: {
+                listTypes: { target: "ol.results", listName: "li", className: "js-result-card-data" },
+                applyButton: ({ buttonSection, target }) => {
+                  const currentSearchType = getUrlParam(currentSite.splitTypeName);
+                  if (currentSite.imageType.includes(currentSearchType)) {
+                    insertAfter(buttonSection, target); buttonSection.style.position = "relative"; return;
+                  }
+                  insertAfter(buttonSection, target); const width = buttonSection.clientWidth || 2e2; buttonSection.style.setProperty("--right", `-${10 + width}px`);
                 }
               }
             };
