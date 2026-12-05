@@ -5,7 +5,7 @@
 // @name:en            Font Rendering (Customized)
 // @name:ja            フォントレンダリング (カスタム)
 // @name:ko            폰트 렌더링 (개인용 스크립트)
-// @version            2026.11.07.1
+// @version            2026.12.05.1
 // @author             F9y4ng
 // @description        无需 MacType，享受细腻高质感的网页阅读体验。脚本默认采用“微软雅黑”，支持自定义替换。面向进阶排版需求，集成字体重写、抗锯齿平滑、动态缩放、描边阴影、特殊样式过滤（白名单）及自定义等宽字体等高级功能。完美支持“全局渲染”与“站点个性化”双模式，点击图标或快捷键即可唤出配置面板。全面兼容主流浏览器、脚本管理器及常用扩展。
 // @description:zh-CN  无需 MacType，享受细腻高质感的网页阅读体验。脚本默认采用“微软雅黑”，支持自定义替换。面向进阶排版需求，集成字体重写、抗锯齿平滑、动态缩放、描边阴影、特殊样式过滤（白名单）及自定义等宽字体等高级功能。完美支持“全局渲染”与“站点个性化”双模式，点击图标或快捷键即可唤出配置面板。全面兼容主流浏览器、脚本管理器及常用扩展。
@@ -71,7 +71,7 @@ void (function (ctx, uctx, sctx) {
     GMinfo = typeof GM_info !== "undefined" ? GM_info : typeof GM !== "undefined" && GM.info ? GM.info : { script: {} },
     GMscriptHandler = GMinfo.scriptHandler ?? "unknown", GMversion = GMinfo.version ?? GMinfo.scriptHandlerVersion,
     GMscriptName = getMetaValue(`name:${getLanguage("en")}`) ?? GMinfo.script.name ?? getMetaValue("name:en"),
-    GMscriptAuthor = getMetaValue("author") ?? GMinfo.script.author, GMscritpVersion = getMetaValue("version") ?? GMinfo.script.version,
+    GMscriptAuthor = getMetaValue("author") ?? GMinfo.script.author, GMscriptVersion = getMetaValue("version") ?? GMinfo.script.version,
     GMsupportURL = getMetaValue("supportURL") ?? GMinfo.script.supportURL, GMhomepage = getMetaValue("homepageURL") ?? GMinfo.script.homepage,
     isRawContent = new Set(["Greasemonkey", "FireMonkey", "OrangeMonkey", "Userscripts"]).has(GMscriptHandler),
     isRawGreasemonkey = GMscriptHandler === "Greasemonkey" || GMscriptHandler === "FireMonkey",
@@ -105,7 +105,7 @@ void (function (ctx, uctx, sctx) {
   class LRUCache {
     constructor(capacity = 100) { this.capacity = Number.isInteger(capacity) && capacity > 0 ? capacity : 100; this.cache = new Map() } get size() { return this.cache.size }
     get(key) { if (!this.cache.has(key)) { return void 0 } const value = this.cache.get(key); this.cache.delete(key); this.cache.set(key, value); return value }
-    set(key, value) { if (this.cache.has(key)) { this.cache.delete(key) } else if (this.cache.size >= this.capacity) { this.cache.delete(this.cache.keys().next().value) } this.cache.set(key, value); return this.cache }
+    set(key, value) { if (this.cache.has(key)) { this.cache.delete(key) } else if (this.cache.size >= this.capacity) { const keys = this.cache.keys(); this.cache.delete(keys.next().value) } this.cache.set(key, value); return this.cache }
     delete(key) { return this.cache.delete(key) } has(key) { return this.cache.has(key) } clear() { this.cache.clear() }
   }
   class MemoryStorage {
@@ -148,9 +148,8 @@ void (function (ctx, uctx, sctx) {
     }
     const cE = (tagName, opts = {}) => {
         const el = document.createElement(tagName); for (const [key, value] of Object_entries(opts)) {
-          if (value === null || value === void 0) { continue } if (key === "class" || key === "className") { el.className = value } else
-            if (typeof value === "boolean") { value ? setAttribute(el, key, "") : removeAttribute(el, key) } else
-              if (key === "textContent" || key === "innerText") { el[key] = value } else { setAttribute(el, key, value) }
+          if (value === null || value === void 0) { continue } if (key === "class" || key === "className") { Array.isArray(value) ? el.classList.add(...value) : el.classList.add(value) } else
+            if (typeof value === "boolean") { value ? setAttribute(el, key, "") : removeAttribute(el, key) } else if (key === "textContent" || key === "innerText") { el[key] = value } else { setAttribute(el, key, value) }
         } return el;
       }, appendNode = (parent, ...children) => {
         const len = children.length; if (!parent || len === 0) { return null }
@@ -158,10 +157,8 @@ void (function (ctx, uctx, sctx) {
         const fragment = document.createDocumentFragment(); let lastNode = null; for (let i = 0; i < len; i++) {
           const item = children[i]; if (item !== null && item !== void 0) { const node = item.nodeType ? item : new Text(item); lastNode = fragment.appendChild(node) }
         } if (lastNode) { parent.appendChild(fragment) } return lastNode;
-      }, generalAddElement = (p, t, o) => {
-        if (typeof p === "string") { o = t ?? {}; t = p; p = (/^(?:script|style|link|meta)$/i.test(p) ? document.head : document.body) || document.documentElement }
-        try { return appendNode(p, cE(t, o ?? {})) } catch { return null }
-      }, isGM = name => typeof GM !== "undefined" && name in GM && typeof GM[name] === "function",
+      }, generalAddElement = (p, t, o) => { if (typeof p === "string") { o = t ?? {}; t = p; p = (/^(?:script|style|link|meta)$/i.test(p) ? document.head : document.body) || document.documentElement } try { return appendNode(p, cE(t, o ?? {})) } catch { return null } },
+      isGM = name => typeof GM !== "undefined" && name in GM && typeof GM[name] === "function",
       GMgetValue = isGM("getValue") ? GM.getValue.bind(GM) : typeof GM_getValue !== "undefined" ? GM_getValue : void 0,
       GMsetValue = isGM("setValue") ? GM.setValue.bind(GM) : typeof GM_setValue !== "undefined" ? GM_setValue : void 0,
       GMdeleteValue = isGM("deleteValue") ? GM.deleteValue.bind(GM) : typeof GM_deleteValue !== "undefined" ? GM_deleteValue : void 0,
@@ -180,36 +177,19 @@ void (function (ctx, uctx, sctx) {
       }, randomGenerator = new RandomStringGenerator(), randomString = randomGenerator.generate.bind(randomGenerator),
       randomInt = (min, max) => { min = Math.ceil(min); max = Math.floor(max); if (min > max) { const t = min; min = max; max = t } const num = +randomString(12, "numeric"); return min + (num % (max - min + 1)) },
       isDebugModeFromURL = () => { const value = new URL(CUR_HREF).searchParams.get("whoami"); return Object_is(GMscriptAuthor, value) },
-      toUnicodeEscapes = str => {
-        if (!str || typeof str !== "string") { return "" } const result = [];
-        for (const char of str) { const code = char.codePointAt(0).toString(16).toUpperCase(); Array_push(result, `\\${code.padStart(4, "0")}`) } return Array_join(result, "");
-      },
+      toUnicodeEscapes = str => { if (!str || typeof str !== "string") { return "" } const result = []; for (const char of str) { const code = char.codePointAt(0).toString(16).toUpperCase(); Array_push(result, `\\${code.padStart(4, "0")}`) } return Array_join(result, "") },
       sleep = timeout => new Promise(resolve => { setTimeout(resolve, timeout) }), reload = () => { setTimeout(() => { location.reload(true) }, 250) },
       createConsoleLogger = debug => {
-        const LOGO = `🔠 ${GMscriptName}`, k = (m, ...a) => { if (typeof m !== "string") { Array_unshift(a, m); m = "" } return [m, a] }, s = (dark => ({
-          logo: "border-radius:4px;display:inline-block;font:700 normal 12px/140% monospaced,sans-serif;letter-spacing:3px;padding:4px 8px;width:fit-content;",
-          msgBase: "display:inline-block;font:400 normal 12px/130% monospaced,sans-serif;padding:4px 4px 2px 4px;width:fit-content;",
-          logTag: dark ? "background:#ffffff1f;border:1px solid #ffffff26;color:#fff;" : "background:#242426;border:1px solid #454549;color:#fff;",
-          warnTag: dark ? "background:#ff9f0a26;border:1px solid #ff9f0a40;color:#ff9f0a;" : "background:#fff9e6;border:1px solid #ffe099;color:#bf7e00;",
-          errTag: dark ? "background:#ff453a26;border:1px solid #ff453a40;color:#ff453a;" : "background:#ffebec;border:1px solid #ffccd0;color:#e3000f;",
-          warnMsg: dark ? "color:#ff9f0a;" : "color:#bf7e00;", logMsg: dark ? "color:#ffffffd9;" : "color:#1d1d1f;", errMsg: dark ? "color:#ff453a;" : "color:#e3000f;"
-        }))($.matchMedia && $.matchMedia("(prefers-color-scheme: dark)").matches); return {
-          log(m, ...a) { if (debug) { [m, a] = k(m, ...a); console_log(`%c${LOGO}%c${m}`, `${s.logo}${s.logTag}`, `${s.msgBase}${s.logMsg}`, ...a) } },
-          warn(m, ...a) { if (debug) { [m, a] = k(m, ...a); console_warn(`%c${LOGO}%c${m}`, `${s.logo}${s.warnTag}`, `${s.msgBase}${s.warnMsg}`, ...a) } },
-          info(m, ...a) { [m, a] = k(m, ...a); console_log(`%c${LOGO}%c${m}`, `${s.logo}${s.logTag}`, `${s.msgBase}${s.logMsg}`, ...a) },
-          error(m, ...a) { [m, a] = k(m, ...a); console_error(`%c${LOGO}%c${m}`, `${s.logo}${s.errTag}`, `${s.msgBase}${s.errMsg}`, ...a) }
-        };
+        const LOGO = `🔠 ${GMscriptName}`, k = (m, ...a) => { if (typeof m !== "string") { Array_unshift(a, m); m = "" } return [m, a] }, s = (dark => ({ logo: "border-radius:4px;display:inline-block;font:700 normal 12px/140% monospaced,sans-serif;letter-spacing:3px;padding:4px 8px;width:fit-content;", msgBase: "display:inline-block;font:400 normal 12px/130% monospaced,sans-serif;padding:4px 4px 2px 4px;width:fit-content;", logTag: dark ? "background:#ffffff1f;border:1px solid #ffffff26;color:#fff;" : "background:#242426;border:1px solid #454549;color:#fff;", warnTag: dark ? "background:#ff9f0a26;border:1px solid #ff9f0a40;color:#ff9f0a;" : "background:#fff9e6;border:1px solid #ffe099;color:#bf7e00;", errTag: dark ? "background:#ff453a26;border:1px solid #ff453a40;color:#ff453a;" : "background:#ffebec;border:1px solid #ffccd0;color:#e3000f;", warnMsg: dark ? "color:#ff9f0a;" : "color:#bf7e00;", logMsg: dark ? "color:#ffffffd9;" : "color:#1d1d1f;", errMsg: dark ? "color:#ff453a;" : "color:#e3000f;" }))($.matchMedia && $.matchMedia("(prefers-color-scheme: dark)").matches);
+        return { log(m, ...a) { if (debug) { [m, a] = k(m, ...a); console_log(`%c${LOGO}%c${m}`, `${s.logo}${s.logTag}`, `${s.msgBase}${s.logMsg}`, ...a) } }, warn(m, ...a) { if (debug) { [m, a] = k(m, ...a); console_warn(`%c${LOGO}%c${m}`, `${s.logo}${s.warnTag}`, `${s.msgBase}${s.warnMsg}`, ...a) } }, info(m, ...a) { [m, a] = k(m, ...a); console_log(`%c${LOGO}%c${m}`, `${s.logo}${s.logTag}`, `${s.msgBase}${s.logMsg}`, ...a) }, error(m, ...a) { [m, a] = k(m, ...a); console_error(`%c${LOGO}%c${m}`, `${s.logo}${s.errTag}`, `${s.msgBase}${s.errMsg}`, ...a) } };
       }, { log, warn, info, error } = createConsoleLogger(isDebugModeFromURL() || IS_OPEN_DEBUG), ID_REGEXP = /:root#(?:[\w-]|\\\\[0-9a-fA-F]{1,6}\s?|\\\\.)+/g,
-      convertCSS = (doc, cssText, compare) => {
-        const htmlID = doc?.documentElement?.id, filter = !htmlID || isRawGreasemonkey || compare({ BLINK: 130, more: false }) ? ":root " : `:root#${CSS.escape(htmlID)} `,
-          css = cssText.replace(ID_REGEXP, filter); return compare({ BLINK: 128, GECKO: 138 }) ? css.replace("var(--fr-font-fontscale)", "initial") : css;
-      },
+      convertCSS = (doc, cssText, compare) => { const htmlID = doc?.documentElement?.id, filter = !htmlID || isRawGreasemonkey || compare({ BLINK: 130, more: false }) ? ":root " : `:root#${CSS.escape(htmlID)} `, css = cssText.replace(ID_REGEXP, filter); return compare({ BLINK: 128, GECKO: 138 }) ? css.replace("var(--fr-font-fontscale)", "initial") : css },
       safeDeepClone = obj => { if (typeof structuredClone === "function") { try { return structuredClone(obj) } catch { void 0 } } try { return JSON_parse(JSON_stringify(obj)) } catch { return obj } },
       isFrameHidden = n => !(n instanceof Element) || (n.checkVisibility ? !n.checkVisibility({ visibilityProperty: true }) : (n.offsetWidth === 0 || $.getComputedStyle(n).visibility === "hidden")),
       languagePacks = {
         "en-US": { Worker: "Web Worker stopped due to CSP or permissions. Demoted to sync mode.", FrameErr: "Cross-origin or security restriction:", TrustedHTML: "Trusted Types policy creation failed:", StyleInsertErr: "Failed to insert style:", StyleRemoveErr: "Failed to remove style:", StyleRestoreErr: "Failed to restore style!", IllegalData: "Unauthorized data modification detected. If unexpected, contact the author.", RemoteDataErr: "Data parsing failed. Please refetch.", TamperErr: "Unauthorized data or code tampering detected, please reinstall the genuine script.", RebuildErr: "Initialization command detected. Refresh page to complete.", LoadMenu: "Loading script menu, please wait...", Reinstall: "Reinstall script from official", RenderSetting: "Font Rendering Settings ", StopRender: "Exclude {h} from Rendering", CoreSetting: "Advanced Core Settings", GlobalDisable: "Global font rendering disabled. Reconfigure global data to turn on.", ReRender: "Re-render {h}", Feedback: "Feedback & Support", ToRerender: "{h} is already in the excluded rendering list. Enable it via the script menu to re-render.", ModuleLoaded: "Font rendering module v{v} loaded successfully.", Preview: "Prvw", Redundant: "Redundant scripts detected", RunMode: "Script running in content context. Compatibility issues may occur.", Incompatible: "Browser version outdated. Script may not function correctly.", RestoreDone: "Backup data imported and loaded successfully." },
-        "zh-CN": { Worker: "因内容安全策略（CSP）或权限限制，Web Worker 停止运行，已降级为同步模式。", FrameErr: "跨域或安全策略限制：", TrustedHTML: "受信任类型（Trusted Types）策略创建失败：", StyleInsertErr: "插入样式失败：", StyleRemoveErr: "移除样式失败：", StyleRestoreErr: "恢复样式失败！", IllegalData: "检测到未经授权的数据更改。若非本人操作，请及时联系作者。", RemoteDataErr: "云端数据解析失败，请重新拉取。", RebuildErr: "检测到程序初始化指令（通常由作者触发），请刷新页面以完成初始化。", TamperErr: "检测到未经授权的数据或代码篡改，请访问官方站点重新安装脚本。", LoadMenu: "正在载入脚本菜单，请稍候……", Reinstall: "请访问官方网站重新安装脚本", RenderSetting: "字体渲染设置", StopRender: "排除渲染 {h}", CoreSetting: "高级核心配置设置", ReRender: "重新渲染 {h}", Feedback: "向作者反馈问题或提出建议", GlobalDisable: "全局字体渲染已停用！如需启用请重新配置并保存为全局数据。", ToRerender: "{h} 已处于排除渲染列表中。如需重新渲染，请在脚本菜单中启用。", ModuleLoaded: "字体渲染模块 v{v} 已成功加载。", Save: "保存", Preview: "预览", Redundant: "检测到冗余的字体渲染脚本冲突", RunMode: "脚本正运行于 content context 模式，可能会出现兼容性问题。", Incompatible: "您的浏览器版本过低，脚本部分功能可能无法正常运行！", RestoreDone: "备份数据已成功导入并加载。" },
-        "zh-TW": { Worker: "因內容安全政策（CSP）或權限限制，Web Worker 停止執行，已降級為同步模式。", FrameErr: "跨網域或安全政策限制：", TrustedHTML: "受信任類型（Trusted Types）策略建立失敗：", StyleInsertErr: "插入樣式失敗：", StyleRemoveErr: "移除樣式失敗：", StyleRestoreErr: "還原樣式失敗！", IllegalData: "偵測到未經授權的資料變更。若非本人操作，請及時聯絡作者。", RemoteDataErr: "雲端資料解析失敗，請重新拉取。", RebuildErr: "偵測到程式初始化指令（通常由作者觸發），請重新整理頁面以完成初始化。", TamperErr: "偵測到未經授權的資料或程式碼篡改，請訪問官方網站重新安裝脚本。", LoadMenu: "正在載入指令碼功能表，請稍候……", Reinstall: "請造訪官方網站重新安裝指令碼", RenderSetting: "字型渲染設定", StopRender: "排除轉譯 {h}", CoreSetting: "進階核心組態設定", ReRender: "重新轉譯 {h}", Feedback: "向作者意見反應與建議", GlobalDisable: "全域字型渲染已停用！如需啟用請重新設定並儲存為全域資料。", ToRerender: "{h} 已處於排除轉譯列表中。如需重新轉譯，請在指令碼功能表中啟用。", ModuleLoaded: "字型渲染模組 v{v} 已成功載入。", Save: "儲存", Preview: "預覽", Redundant: "偵測到備份/多餘的字型渲染指令碼衝突", RunMode: "指令碼正執行於 content context 模式，可能會出現相容性問題。", Incompatible: "您的瀏覽器版本過舊，指令碼部分功能可能無法正常執行！", RestoreDone: "備份資料已成功匯入並載入。" }
+        "zh-CN": { Worker: "因内容安全策略（CSP）或权限限制，Web Worker 停止运行，已降级为同步模式。", FrameErr: "跨域或安全策略限制：", TrustedHTML: "受信任类型（Trusted Types）策略创建失败：", StyleInsertErr: "插入样式失败：", StyleRemoveErr: "移除样式失败：", StyleRestoreErr: "恢复样式失败！", IllegalData: "检测到未经授权的数据更改。若非本人操作，请及时联系作者。", RemoteDataErr: "云端数据解析失败，请重新拉取。", RebuildErr: "检测到程序初始化指令（通常由作者触发），请刷新页面以完成初始化。", TamperErr: "检测到未经授权的数据或代码篡改，请访问官方站点重新安装脚本。", LoadMenu: "正在载入脚本菜单，请稍候……", Reinstall: "请访问官方网站重新安装脚本", RenderSetting: "字体渲染设置", StopRender: "排除渲染 {h}", CoreSetting: "高级核心配置设置", ReRender: "重新渲染 {h}", Feedback: "向作者反馈问题或提出建议", GlobalDisable: "全局字体渲染已停用！如需启用请重新配置并保存为全局数据。", ToRerender: "{h} 已处于排除渲染列表中。如需重新渲染，请在脚本菜单中启用。", ModuleLoaded: "字体渲染模块 v{v} 已成功加载。", Save: "保存", Preview: "预览", Redundant: "检测到冗余脚本发生冲突", RunMode: "脚本正运行于 content context 模式，可能会出现兼容性问题。", Incompatible: "您的浏览器版本过低，脚本部分功能可能无法正常运行！", RestoreDone: "备份数据已成功导入并加载。" },
+        "zh-TW": { Worker: "因內容安全政策（CSP）或權限限制，Web Worker 停止執行，已降級為同步模式。", FrameErr: "跨網域或安全政策限制：", TrustedHTML: "受信任類型（Trusted Types）策略建立失敗：", StyleInsertErr: "插入樣式失敗：", StyleRemoveErr: "移除樣式失敗：", StyleRestoreErr: "還原樣式失敗！", IllegalData: "偵測到未經授權的資料變更。若非本人操作，請及時聯絡作者。", RemoteDataErr: "雲端資料解析失敗，請重新拉取。", RebuildErr: "偵測到程式初始化指令（通常由作者觸發），請重新整理頁面以完成初始化。", TamperErr: "偵測到未經授權的資料或程式碼篡改，請訪問官方網站重新安裝脚本。", LoadMenu: "正在載入指令碼功能表，請稍候……", Reinstall: "請造訪官方網站重新安裝指令碼", RenderSetting: "字型渲染設定", StopRender: "排除轉譯 {h}", CoreSetting: "進階核心組態設定", ReRender: "重新轉譯 {h}", Feedback: "向作者意見反應與建議", GlobalDisable: "全域字型渲染已停用！如需啟用請重新設定並儲存為全域資料。", ToRerender: "{h} 已處於排除轉譯列表中。如需重新轉譯，請在指令碼功能表中啟用。", ModuleLoaded: "字型渲染模組 v{v} 已成功載入。", Save: "儲存", Preview: "預覽", Redundant: "偵測到多餘指令碼發生衝突", RunMode: "指令碼正執行於 content context 模式，可能會出現相容性問題。", Incompatible: "您的瀏覽器版本過舊，指令碼部分功能可能無法正常執行！", RestoreDone: "備份資料已成功匯入並載入。" }
       }, i18n = new I18n(languagePacks, getLanguage("zh-CN"), "en-US");
 
     void (function InitializedFunctions(tTP) {
@@ -243,7 +223,7 @@ void (function (ctx, uctx, sctx) {
           BROWSER_CONFIGS = [{ key: "OPR", brand: "Opera", engine: "Blink", as: "Chrome" }, { key: "YaBrowser", brand: "Yandex", engine: "Blink", as: "Chrome" }, { key: "Edg", brand: "Edge", engine: "Blink", as: "Chrome" }, { key: "Chrome", brand: "Chrome", engine: "Blink" }, { key: "Chromium", brand: "Chromium", engine: "Blink" }, { key: "LibreWolf", brand: "LibreWolf", engine: "Gecko", as: "Firefox" }, { key: "Zen", brand: "Zen", engine: "Gecko", as: "Firefox" }, { key: "PaleMoon", brand: "PaleMoon", engine: "Gecko", as: "Firefox" }, { key: "Waterfox", brand: "Waterfox", engine: "Gecko", as: "Firefox" }, { key: "Firefox", brand: "Firefox", engine: "Gecko" }, { key: "Safari", brand: "Safari", engine: "WebKit", as: "Version", verset: ["Version"] }],
           formatVersion = version => { const p = version?.split(".") ?? []; return `${parseInt(p[0], 10) || 0}.${parseInt(p[1], 10) || 0}.${parseInt(p[2], 10) || 0}.${parseInt(p[3], 10) || 0}` },
           getLastWord = str => { if (!str) { return } const idx = str.lastIndexOf(" "); return idx !== -1 ? str.substring(idx + 1) : str };
-        return class {
+        return class NavigatorInfoFetcher {
           constructor(context) { this.ua = navigator.userAgent; this.voucher = `${GMscriptHandler} ${GMversion}`; this.creditEngine = this.constructor.getRealEngine(context) }
           async getInfo() { const uad = await this.getUADFromExt(); if (uad) { return this.getInfoFromUAD(uad) } return this.getInfoFromUA() }
           async getUADFromExt() {
@@ -434,7 +414,7 @@ void (function (ctx, uctx, sctx) {
               if (className && valueRegex.test(className) && !noEqualRegex.test(className)) { return true } const attrs = el.attributes, attrsLen = attrs.length;
               for (let j = 0; j < attrsLen; ++j) { const attr = attrs[j]; if (nameRegex.test(attr.name) && valueRegex.test(attr.value) && !noEqualRegex.test(attr.value)) { return true } }
             } return false;
-          }; return class {
+          }; return class ThemeDetector {
           constructor(options = {}) {
             this.onThemeChange = options.onThemeChange || (() => { }); this.brightnessThreshold = 128; this.currentTheme = "light"; this.cacheKey = "__Theme#DETECT__"; this._timeoutId = null;
             this._observer = null; this.useCache = options.useCache !== false; this._mediaQuery = $.matchMedia ? $.matchMedia("(prefers-color-scheme: dark)") : null;
@@ -458,7 +438,7 @@ void (function (ctx, uctx, sctx) {
           }
           _onDOMLoaded() {
             removeListener(document, "DOMContentLoaded", this._onDOMLoaded); this.updateTheme(false); if (this._observer) { return } this._observer = new MutationObserver(this._handleMutaions);
-            this._observer.observe(document.documentElement, { attributes: true }); this._observer.observe(document.body, { attributes: true });
+            document.documentElement && this._observer.observe(document.documentElement, { attributes: true }); document.body && this._observer.observe(document.body, { attributes: true });
           }
           _onWindowLoad() { removeListener($, "load", this._onWindowLoad); this.updateTheme(true) }
           _handleSystemChange() { this.updateTheme(true) }
@@ -533,7 +513,7 @@ void (function (ctx, uctx, sctx) {
             for (let i = 0; i < byteLength; i += CHUNK) { str += Function_apply(String.fromCharCode, null, bytes.subarray(i, i + CHUNK)) } return str;
           }, reduceSeed = seedStr => { while (seedStr.length > 10) { seedStr = (parseInt(seedStr.slice(0, 10), 10) + parseInt(seedStr.slice(10), 10)).toString() } return parseInt(seedStr, 10) },
           createInspectResult = (resultVal, keysObj) => { return { keycode: () => resultVal, search: key => (key !== null ? decrypt(key).search(GMscriptAuthor) !== -1 : keysObj) } };
-        return class {
+        return class SecureCipherSuite {
           constructor(secretKey) {
             let baseSeed = ""; const len = secretKey.length; for (let i = 0; i < len; i++) { baseSeed += secretKey.charCodeAt(i) } this.baseSeed = baseSeed; const baseLen = baseSeed.length;
             this.step = (baseLen / 5) | 0; this.lcgIncrement = (len + 1) >>> 1; this.lcgModulus = 2147483647; const step = this.step, getChar = idx => baseSeed[idx < baseLen ? idx : baseLen - 1] || "0";
@@ -558,7 +538,7 @@ void (function (ctx, uctx, sctx) {
             try {
               let privateKey = true; const configure = await config.get(CONFIGURE), { rebuild, curVersion } = configure, result = this.decrypt(encrypt(decodeURI(source), false)),
                 localKey = Boolean(odata && odata.date === this.decrypt(odata.flag)); if (rebuild !== void 0) { privateKey = odata.date === this.decrypt(rebuild) } else {
-                if (curVersion === GMscritpVersion) { info(i18n.t("RestoreDone")) } await config.set(CONFIGURE, { ...configure, rebuild: this.encrypt(odata.date) });
+                if (curVersion === GMscriptVersion) { info(i18n.t("RestoreDone")) } await config.set(CONFIGURE, { ...configure, rebuild: this.encrypt(odata.date) });
               } const defaultKey = decrypt(result).search(GMscriptAuthor) !== -1, keys = { defaultKey, localKey, privateKey, __proto__: null }; return createInspectResult(result, keys);
             } catch (e) { error(e.message); return { keycode: () => null, search: () => null } }
           }
@@ -618,7 +598,7 @@ void (function (ctx, uctx, sctx) {
               safeText = cssText.replace(protectRegex, match => { arrayPush(placeholders, match); return `___VP_PH_${placeholders.length - 1}___` }),
               parsedText = safeText.replace(unitRegex, (_, prefix, num, unit) => { const newVal = parseFloat(num) / zoom; return `${prefix}${Math.round(newVal * 1e4) / 1e4}${unit}` });
             if (placeholders.length === 0) { return parsedText } const segments = parsedText.split(/___VP_PH_(\d+)___/g);
-            for (let i = 1; i < segments.length; i += 2) { const index = parseInt(segments[i], 10); segments[i] = placeholders[index] ?? "" } return segments.join("");
+            for (let i = 1; i < segments.length; i += 2) { const index = parseInt(segments[i], 10); segments[i] = placeholders[index] ?? "" } return Array_join(segments, "");
           }, hashString = str => { let h = 5381; if (!str) { return h.toString(36) } for (let i = 0, len = str.length; i < len; ++i) { h = ((h << 5) + h) + str.charCodeAt(i); h |= 0 } return (h >>> 0).toString(36) },
           WorkerCore = () => {
             const transform = __TRANSFORM_CORE_PLACEHOLDER__; self.onmessage = function (event) {
@@ -626,22 +606,20 @@ void (function (ctx, uctx, sctx) {
               try { const result = transform(cssText, zoom); self.postMessage({ id, success: true, result, cssText, zoom }) } catch { self.postMessage({ id, success: false }) }
             };
           };
-        return class {
+        return class ViewportUnitScaler {
           constructor(zoomRatio) {
             this.zoom = zoomRatio; this.fetchingMap = new Map(); this.workerCallbacks = new Map(); this.urlCache = new LRUCache(); this.cssCache = new LRUCache(50); this.workerTaskId = 0;
             this.poolSize = Math.min(navigator.hardwareConcurrency || 4, 8); this.workers = []; this.taskQueue = []; this.isWorkerSupported = true; this.pendingNodes = new Set();
-            this.isSchedulePending = false; this.debounceTimer = null; this.styleCSP = { isBlocked: false, isDetected: false }; this.initCheckStyleCSP();
+            this.isSchedulePending = false; this.debounceTimer = null; this.isUseStyleCSP = this.initCheckStyleCSP();
           }
           initCheckStyleCSP() {
-            const handleViolation = e => { if (!e.violatedDirective.startsWith("style-src") && !e.violatedDirective.startsWith("default-src")) { return } this.styleCSP.isBlocked = true; this.styleCSP.isDetected = true; cleanup() };
-            addListener(document, "securitypolicyviolation", handleViolation); const style = cE("style", { textContent: ".csp-global-check-hook { clear: both; }" });
-            function cleanup() { removeListener(document, "securitypolicyviolation", handleViolation); style.remove() } appendNode(document.documentElement, style);
-            setTimeout(() => { cleanup(); this.styleCSP.isDetected = true; dispatchEvent(document, new CustomEvent("csp-detection-ready", { detail: this.styleCSP })) }, 20);
+            const style = cE("style", { textContent: ".csp-global-check-hook { color: rgb(1, 4, 7) !important; }" }), testEl = cE("div", { className: "csp-global-check-hook" }), root = document.documentElement;
+            appendNode(root, style); appendNode(root, testEl); const color = $.getComputedStyle(testEl).color, isBlocked = color !== "rgb(1, 4, 7)"; style.remove(); testEl.remove(); return isBlocked;
           }
           killWorker(worker) {
             clearTimeout(worker.__execTimer); clearTimeout(worker.__idleTimer);
             for (const [id, taskInfo] of this.workerCallbacks.entries()) { if (taskInfo.worker === worker) { taskInfo.resolve(null); this.workerCallbacks.delete(id) } }
-            worker.terminate(); this.workers = this.workers.filter(w => w !== worker); this.processTaskQueue();
+            worker.terminate(); this.workers = Array_filter(this.workers, w => w !== worker); this.processTaskQueue();
           }
           processTaskQueue() {
             while (this.taskQueue.length > 0) {
@@ -702,15 +680,14 @@ void (function (ctx, uctx, sctx) {
             const href = linkNode.href || linkNode.dataset.href; if (href && !href.startsWith("about:") && !href.startsWith("data:")) {
               const cssText = await this.fetchCSS(href); if (!cssText) { setAttribute(linkNode, VPU_STATUS, "failed"); return }
               const processedCSS = await this.compileCSSText(cssText, href, true); if (processedCSS === cssText) { setAttribute(linkNode, VPU_STATUS, "ignore"); return }
-              if (!linkNode.isConnected) { return } const parent = linkNode.parentNode; if (!parent) { return } const opt = { [VPU_STATUS]: "link", [ORIGIN_HREF]: href, textContent: processedCSS },
-                { isDetected, isBlocked } = this.styleCSP; if (linkNode.nonce) { opt.nonce = linkNode.nonce } if (linkNode.media) { opt.media = linkNode.media }
-              const newStyle = GMaddElement(parent, "style", opt) ?? qS(`style[${ORIGIN_HREF}="${href}"][${VPU_STATUS}="link"]`, parent);
-              if (isDetected && !isBlocked) { parent.insertBefore(newStyle, linkNode); parent.removeChild(linkNode) } log(`${IN_FRAME} ▶ links`);
+              if (!linkNode.isConnected) { return } const parent = linkNode.parentNode; if (!parent) { return } const opt = { [VPU_STATUS]: "link", [ORIGIN_HREF]: href, textContent: processedCSS };
+              if (linkNode.nonce) { opt.nonce = linkNode.nonce } if (linkNode.media) { opt.media = linkNode.media } const newStyle = GMaddElement(parent, "style", opt) ?? qS(`style[${ORIGIN_HREF}="${href}"]`, parent);
+              if (!this.isUseStyleCSP) { parent.insertBefore(newStyle, linkNode); parent.removeChild(linkNode) } log(`${IN_FRAME} ▶ links:`, newStyle);
             } setAttribute(linkNode, VPU_STATUS, "ignore");
           }
           async processStyle(styleNode) {
             const rawText = styleNode.textContent.trim(); if (!rawText) { setAttribute(styleNode, VPU_STATUS, "ignore"); return } const handleCSSText = (cssText, state) => {
-              setAttribute(styleNode, VPU_STATUS, cssText === rawText ? "ignore" : "style"); if (cssText === rawText) { return } if (styleNode.isConnected) { styleNode.textContent = cssText; log(`${IN_FRAME} ▶ styles (${state})`) }
+              setAttribute(styleNode, VPU_STATUS, cssText === rawText ? "ignore" : "style"); if (cssText === rawText) { return } if (styleNode.isConnected) { styleNode.textContent = cssText; log(`${IN_FRAME} ▶ styles(${state}):`, styleNode) }
             }; if (!rawText.includes("@import") && rawText.length <= 5e4) { handleCSSText(transformCore(rawText, this.zoom, Array_push), "sync"); return }
             const processedCSS = await this.compileCSSText(rawText, CUR_HREF, false); handleCSSText(processedCSS, "async");
           }
@@ -788,7 +765,7 @@ void (function (ctx, uctx, sctx) {
             } return null;
           }
         };
-        return class {
+        return class FusedColorPicker {
           constructor(defaultValue, styleManager, onChange) {
             this.defaultValue = defaultValue; this.styleManager = styleManager; this.onChange = onChange || null; this.state = ColorConvert.parseAny(this.defaultValue);
             this.isDestroyed = false; this.container = null; this.eventRoot = null; this.elements = {}; this.listeners = []; this.handleGlobalClick = this._onGlobalClick.bind(this);
@@ -853,7 +830,7 @@ void (function (ctx, uctx, sctx) {
           this.id = id; this.type = type || "common"; this.isDestroyed = false; this.messageCallback = null; this.isScrollTicking = false; this.tooltipTimer = null;
           this.hostListeners = []; this.internalListeners = []; this.components = []; this.scrollRafId = null; this.styleManager = styleManager;
           this.managedEvents = ["keydown", "click", "dblclick", "contextmenu", "mousedown", "input", "change", "mouseover", "mouseout", "mouseenter", "mouseleave"];
-          const r = randomInt(2, 4), t = randomInt(6, 9), e = randomInt(5, 8), s = randomString(e), tagName = `${s.slice(0, r)}-${s.slice(r)}`, uid = `${randomString(t, "alpha")}[${id}]`;
+          const r = randomInt(1, 4), t = randomInt(6, 9), e = randomInt(5, 8), s = randomString(e), tagName = `${s.slice(0, r)}-${s.slice(r)}`, uid = `${randomString(t, "alpha")}[${id}]`;
           this.hostEl = GMaddElement(document.documentElement, tagName, { id: uid }) ?? qS(`#${CSS.escape(uid)}`); this.shadow = attachShadow(this.hostEl, { mode: "closed" });
           this.dialog = GMaddElement(this.shadow, "dialog", { class: s }) ?? qS(`dialog.${s}`, this.shadow); this.shield = new InputShield(this.dialog);
           this.dialog.innerHTML = tTP.createHTML(`<div class="dialog-header"><span class="dialog-title"></span><button class="close-btn" data-action="close">✖</button></div><div class="dialog-body">${html}</div><div id="tooltip" popover class="modern-tooltip"></div>`);
@@ -933,41 +910,51 @@ void (function (ctx, uctx, sctx) {
       }
 
       const UltimateBoldProcessor = (function () {
-        const conflictHandler = { flag: Boolean(localStorage.getItem(CONFLICT_NAME)), counter: new LRUCache(50) }, HANDLEINTERVAL = 100, BLANK_REGEXP = /\S/, WGHT_REGEXP = /"wght"\s+(\d+)/,
-          TRIMLEFT = /^\s*(\S.{0,18})/, THREADSHOLD = Math.min(Math.min(navigator.hardwareConcurrency || 4, 16) * 15, 200), FORM_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT", "BUTTON"]),
+        let cachedWin = null; const HANDLEINTERVAL = 100, BLANK_REGEXP = /\S/, WGHT_REGEXP = /"wght"\s+(\d+)/, TOPOLOGY_BUFFER = new Int32Array(256), FORM_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT", "BUTTON"]),
+          conflictHandler = { flag: Boolean(localStorage.getItem(CONFLICT_NAME)), counter: new LRUCache(100) }, THREADSHOLD = Math.min(Math.min(navigator.hardwareConcurrency || 4, 16) * 15, 200),
           hasDirectTextChild = el => { let n = el.firstChild; while (n) { if (n.nodeType === 3 && BLANK_REGEXP.test(n.nodeValue)) { return true } n = n.nextSibling } return false },
-          safeTrim = v => { const l = v.length; if (l < 200) { const t = v.trim(); return l < 20 ? t : t.slice(0, 19) } const m = TRIMLEFT.exec(v); return m ? m[1].trimEnd() : "" },
-          isElementBold = el => {
+          inlineFastHash = (str, seed = 0) => { let hash = seed; for (let i = 0, len = str.length; i < len; i++) { hash = (hash << 5) - hash + str.charCodeAt(i); hash |= 0 } return hash },
+          fvsWeightCache = new LRUCache(500), getFvsWeight = fvs => {
+            if (!fvs || fvs === "normal" || !fvs.includes('"wght"')) { return false } const cached = fvsWeightCache.get(fvs); if (cached !== void 0) { return cached } WGHT_REGEXP.lastIndex = 0;
+            const match = WGHT_REGEXP.exec(fvs), isBold = match && +match[1] >= 600; fvsWeightCache.set(fvs, isBold); return isBold;
+          }, isElementBold = el => {
             const style = el.style; if (style) { const inlineWeight = style.fontWeight; if (inlineWeight && (inlineWeight === "bold" || inlineWeight === "bolder" || +inlineWeight >= 600)) { return true } }
-            const win = el.ownerDocument ? (el.ownerDocument.defaultView || $) : $, computed = win.getComputedStyle(el), fontWeight = computed.fontWeight;
-            if (fontWeight === "bold" || fontWeight === "bolder" || +fontWeight >= 600) { return true } const fvs = computed.fontVariationSettings; if (!fvs || fvs === "normal") { return false }
-            if (fvs.includes('"wght"')) { WGHT_REGEXP.lastIndex = 0; const match = WGHT_REGEXP.exec(fvs); if (match && +match[1] >= 600) { return true } } return false;
+            if (!cachedWin) { cachedWin = el.ownerDocument ? (el.ownerDocument.defaultView || $) : $ } const computed = cachedWin.getComputedStyle(el), fontWeight = computed.fontWeight;
+            if (fontWeight === "bold" || fontWeight === "bolder" || +fontWeight >= 600) { return true } return getFvsWeight(computed.fontVariationSettings);
+          }, fillTopologyBuffer = (node, depth, idx) => {
+            if (!node || depth < 0 || idx > 200) { return idx } const name = node.nodeName; for (let i = 0, len = name.length; i < len; i++) { if (idx >= 255) { break } TOPOLOGY_BUFFER[idx++] = name.charCodeAt(i) }
+            const nodeValue = node.nodeValue; TOPOLOGY_BUFFER[idx++] = nodeValue?.length ?? node.childElementCount ?? 0; if (nodeValue && BLANK_REGEXP.test(nodeValue)) {
+              let start = 0; while (nodeValue.charCodeAt(start) <= 32) { start++ } const readLen = Math.min(nodeValue.length - start, 10); for (let i = 0; i < readLen; i++) { TOPOLOGY_BUFFER[idx++] = nodeValue.charCodeAt(start + i) }
+            } else { TOPOLOGY_BUFFER[idx++] = 8709 } if (depth > 0) { let child = node.firstChild, i = 0; while (child && i < 2) { idx = fillTopologyBuffer(child, depth - 1, idx); child = child.nextSibling; i++ } } return idx;
           }, createSmartNodeHash = ({ maxHits }) => {
-            const counter = conflictHandler.counter, getPathTrace = (node, depth, child) => {
-                const m = node.nodeName, v = node.nodeValue, l = v?.length ?? node.childElementCount ?? 0, n = v ? safeTrim(v) || "∅" : "∅"; let i = 0, t = `${m}(${l})[${n}]`;
-                if (depth > 0) { while (child && i < 3) { t += `> ${getPathTrace(child, depth - 1, child.firstChild)} `; child = child.nextSibling; i++ } } return t;
-              }, handleConflict = observer => {
-                if (conflictHandler.flag) {
-                  if (observer) { observer.isLocallyBlown = true } conflictHandler.counter.clear(); sessionStorage.setItem(CONFLICT_NAME, 12388);
-                  throw new Error("UltimateBold suspended due to a callback conflict found for mutation of childList.");
-                } localStorage.setItem(CONFLICT_NAME, 12339); conflictHandler.flag = true;
-              }; return function (node, currentTime, localObserver) {
-              let cacheEntry, combined = `l::[${node.id || node.className?.baseVal || node.className?.trim() || "∅"}]≯${getPathTrace(node, 2, node.firstChild)}`;
-              if (counter.has(combined)) { cacheEntry = counter.get(combined) } else { cacheEntry = { count: 0, hits: 0, lastTime: currentTime }; counter.set(combined, cacheEntry) }
+            const counter = conflictHandler.counter, handleConflict = observer => {
+              if (conflictHandler.flag) {
+                if (observer) { observer.isLocallyBlown = true } counter.clear(); sessionStorage.setItem(CONFLICT_NAME, 12388);
+                throw new Error("UltimateBold suspended due to a callback conflict found for mutation of childList.");
+              } localStorage.setItem(CONFLICT_NAME, 12339); conflictHandler.flag = true;
+            }; return function (node, currentTime, localObserver) {
+              const idOrClass = node.id || node.className?.baseVal || node.className?.trim() || "∅", totalElements = fillTopologyBuffer(node, 2, 0); let cacheEntry, targetHash, lightSeed = inlineFastHash(idOrClass, 5381);
+              for (let i = 0; i < totalElements; i++) { lightSeed = (lightSeed << 5) - lightSeed + TOPOLOGY_BUFFER[i]; lightSeed |= 0 } targetHash = lightSeed;
+              if (counter.has(targetHash)) { cacheEntry = counter.get(targetHash) } else { cacheEntry = { count: 0, hits: 0, lastTime: currentTime }; counter.set(targetHash, cacheEntry) }
               if (cacheEntry.hits >= maxHits) {
-                combined = `h::${node.childNodes.length > 15 ? node.cloneNode(false).outerHTML + "|" + (node.textContent || "").slice(0, 600) : node.outerHTML.slice(0, 800)}`;
-                if (counter.has(combined)) { cacheEntry = counter.get(combined) } else { cacheEntry = { count: 0, lastTime: currentTime }; counter.set(combined, cacheEntry) }
-              } else { cacheEntry.hits++ } if (currentTime - cacheEntry.lastTime >= HANDLEINTERVAL) { cacheEntry.count = 0; cacheEntry.hits = 0 }
+                const heavyString = node.childNodes.length > 15 ? node.cloneNode(false).outerHTML + "|" + (node.textContent || "").slice(0, 300) : node.outerHTML.slice(0, 400); targetHash = ~inlineFastHash(heavyString, 8964);
+                if (counter.has(targetHash)) { cacheEntry = counter.get(targetHash) } else { cacheEntry = { count: 0, lastTime: currentTime }; counter.set(targetHash, cacheEntry) }
+              } else { cacheEntry.hits++ } if (currentTime - cacheEntry.lastTime >= HANDLEINTERVAL) { cacheEntry.count = 0; if (cacheEntry.hits !== void 0) { cacheEntry.hits = 0 } }
               cacheEntry.lastTime = currentTime; if (++cacheEntry.count > THREADSHOLD) { return handleConflict(localObserver) }
             };
           };
-        return class {
+        return class UltimateBoldProcessor {
           constructor(enabled, shadowRootCSS, FixBoldCSS, boldFixSelector, isLazyload, styleManager) {
             this.enableBoldFix = enabled; this.shadowRootStyleContent = shadowRootCSS; this.styleContent = FixBoldCSS; this.activeCustomCss = null; this.styleManager = styleManager;
             this.boldFixQuery = boldFixSelector; this.lazyload = isLazyload; this.isProcessOverride = false; this.injectedRoots = new WeakMap(); this.injectedShadows = new WeakMap();
             this.observedRoots = new WeakSet(); this.knownShadows = new Set(); this.shadowCleanupRegistry = new $.FinalizationRegistry(refToDelete => { this.knownShadows.delete(refToDelete) });
             this.ignoredTags = new Set(["HEAD", "META", "SCRIPT", "STYLE", "NOSCRIPT", "IFRAME", "OBJECT", "SVG", "G", "CANVAS", "VIDEO", "AUDIO", "BR", "IMG", "HR"]);
             this.observers = new WeakMap(); this.reEvalNodesQueue = new Set(); this.globalScanTimer = null; this.reEvalTimer = null; this.checkNodeHashForConflict = createSmartNodeHash({ maxHits: 20 });
+            this.processorQueue = []; this.isProcessingQueue = false; this.processingLockSet = new WeakSet();
+          }
+          static optimizeRoots(nodes) {
+            if (nodes.size <= 1) { return nodes } const uniqueRoots = new Set(nodes);
+            for (const node of uniqueRoots) { let parent = node.parentElement; while (parent) { if (uniqueRoots.has(parent)) { uniqueRoots.delete(node); break } parent = parent.parentElement } } return uniqueRoots;
           }
           init() {
             if (this.enableBoldFix) { this.hijackHistoryRouting() } this.hijackShadowDOM(); this.observe(document);
@@ -977,14 +964,15 @@ void (function (ctx, uctx, sctx) {
             const styleManager = this.styleManager, injectedRoots = this.injectedRoots, injectedShadows = this.injectedShadows, updateStyleForRoot = root => {
               if (injectedRoots.has(root)) { styleManager.insert(injectedRoots.get(root), boldFixCss, { target: root, type: BOLD_STYLE_TYPE }) }
               if (injectedShadows.has(root)) { styleManager.insert(injectedShadows.get(root), shadowRootCss, { target: root, type: BOLD_STYLE_TYPE }) }
-            }; updateStyleForRoot(document); const knownShadows = this.knownShadows; for (const ref of knownShadows) { const root = ref.deref(); if (root) { updateStyleForRoot(root) } else { knownShadows.delete(ref) } }
+            }; updateStyleForRoot(document); const refs = Array_from(this.knownShadows); for (const ref of refs) { const root = ref.deref(); if (root) { updateStyleForRoot(root) } else { this.knownShadows.delete(ref) } }
             return injectedRoots.has(document);
           }
           scanAll(enable, activeCustomCss) {
             const roots = [document.body], previousOverride = this.isProcessOverride, previousCss = this.activeCustomCss;
-            if (typeof enable === "boolean") { this.isProcessOverride = enable; this.activeCustomCss = enable ? activeCustomCss : null } try {
-              for (const ref of this.knownShadows) { const root = ref.deref(); if (root && root.isConnected) { Array_push(roots, root) } else { this.knownShadows.delete(ref) } } this.processBatch(roots);
-            } catch { void 0 } finally { if (typeof enable === "boolean") { this.isProcessOverride = previousOverride; this.activeCustomCss = previousCss } }
+            if (typeof enable === "boolean") { this.isProcessOverride = enable; this.activeCustomCss = enable ? activeCustomCss : null }
+            try { for (const ref of this.knownShadows) { const root = ref.deref(); if (root && root.isConnected) { Array_push(roots, root) } else { this.knownShadows.delete(ref) } } this.processBatch(roots) } catch { void 0 } finally {
+              if (typeof enable === "boolean") { this.isProcessOverride = previousOverride; this.activeCustomCss = previousCss }
+            }
           }
           hijackHistoryRouting() {
             if ($.navigation) { addListener($.navigation, "navigate", () => { this.handleSPARouteChange() }) } else {
@@ -995,11 +983,14 @@ void (function (ctx, uctx, sctx) {
           }
           handleSPARouteChange() { this.reEvalNodesQueue.clear(); clearTimeout(this.spaTimer); this.spaTimer = setTimeout(() => this.scanAll(), 50) }
           hijackShadowDOM() {
-            const self = this; Element.prototype.attachShadow = function (init) {
-              const shadowRoot = attachShadow(this, init); if (!self.observedRoots.has(shadowRoot)) {
+            let batchTimeout = null; const self = this, pendingShadowRoots = new Set(), pendingHostElements = new Set(), processPendingBatch = () => {
+              batchTimeout = null; if (pendingShadowRoots.size > 0) { self.processBatch(Array.from(pendingShadowRoots)); pendingShadowRoots.clear() }
+              if (pendingHostElements.size > 0) { self.processBatch(Array.from(pendingHostElements)); pendingHostElements.clear() }
+            }; Element.prototype.attachShadow = function (init) {
+              const shadowRoot = attachShadow(this, init); if (self.ignoredTags.has(this.tagName)) { return shadowRoot } if (!self.observedRoots.has(shadowRoot)) {
                 self.observedRoots.add(shadowRoot); const shadowRef = new $.WeakRef(shadowRoot); self.knownShadows.add(shadowRef);
                 self.shadowCleanupRegistry.register(shadowRoot, shadowRef); self.observe(shadowRoot); self.injectShadowRootStyle(shadowRoot);
-              } if (shadowRoot.childNodes.length > 0) { self.processBatch([shadowRoot]) } self.processBatch([this]); return shadowRoot;
+              } if (shadowRoot.childNodes.length > 0) { pendingShadowRoots.add(shadowRoot) } pendingHostElements.add(this); if (!batchTimeout) { batchTimeout = setTimeout(processPendingBatch, 16) } return shadowRoot;
             };
           }
           injectShadowRootStyle(root) {
@@ -1014,7 +1005,7 @@ void (function (ctx, uctx, sctx) {
           observe(rootNode) {
             if (this.observers.has(rootNode) || sessionStorage.getItem(CONFLICT_NAME)) { return }
             const observer = new MutationObserver((mutations, _observer) => {
-              if (_observer.isLocallyBlown) { _observer.disconnect(); return } const affectedRoots = new Set(), affectedAttributes = new Set();
+              if (_observer.isLocallyBlown) { _observer.disconnect(); return } const affectedRoots = new Set(), affectedAttributes = new Set(), nowTime = performance.now(), currentEvent = $.event;
               let requiresGlobalScan = false; try {
                 for (let i = 0, l = mutations.length; i < l; ++i) {
                   const m = mutations[i]; if (m.type === "childList") {
@@ -1022,8 +1013,7 @@ void (function (ctx, uctx, sctx) {
                       const node = added[j]; if (node.nodeType === 1) { const tag = node.tagName; if (tag === "STYLE" || tag === "LINK") { requiresGlobalScan = true } else { affectedRoots.add(node) } } else
                         if (node.nodeType === 3 && node.parentNode) { affectedRoots.add(node.parentNode) }
                     } const removed = m.removedNodes; for (let j = 0, len = removed.length; j < len; ++j) {
-                      const node = removed[j], isMatchedNode = node.nodeType === 1 && (node.matches(this.boldFixQuery) || qS(this.boldFixQuery, node));
-                      if (isMatchedNode) { this.checkConflict(node, $.event, performance.now(), _observer) }
+                      const node = removed[j]; if (node.nodeType === 1 && (node.matches(this.boldFixQuery) || qS(this.boldFixQuery, node))) { this.checkConflict(node, currentEvent, nowTime, _observer) }
                     }
                   } else if (m.type === "attributes") {
                     const attrName = m.attributeName; if (attrName === BOLD_FIXER_ATTR) { continue } if (attrName === "class" && m.target.classList?.contains(BOLD_FIXER_ATTR)) { continue } affectedAttributes.add(m.target);
@@ -1038,38 +1028,60 @@ void (function (ctx, uctx, sctx) {
             if ((event instanceof MouseEvent && event.type === "mousemove") || event instanceof MessageEvent) { return } if (!node || node.nodeType !== 1 || this.ignoredTags.has(node.nodeName)) { return }
             if (!node.matches(this.boldFixQuery) && !qS(this.boldFixQuery, node)) { return } this.checkNodeHashForConflict(node, currentTime, localObserver);
           }
-          static optimizeRoots(nodes) {
-            if (nodes.size <= 1) { return nodes } const uniqueRoots = new Set(nodes);
-            for (const node of uniqueRoots) { let parent = node.parentElement; while (parent) { if (uniqueRoots.has(parent)) { uniqueRoots.delete(node); break } parent = parent.parentElement } } return uniqueRoots;
-          }
           processBatch(rootNodesIterable, isReEval = false) {
-            const readQueue = new Set(), ignored = this.ignoredTags; for (const root of rootNodesIterable) {
-              if (!root || (root.nodeType !== 1 && root.nodeType !== 11) || !root.isConnected) { continue }
-              const walker = document.createTreeWalker(root, 1, { acceptNode: node => (ignored.has(node.tagName) ? 2 : 1) });
-              let currentNode = walker.currentNode; while (currentNode) {
-                const shadow = currentNode.shadowRoot; if (shadow && !this.observedRoots.has(shadow)) {
-                  this.observedRoots.add(shadow); const shadowRef = new $.WeakRef(shadow); this.knownShadows.add(shadowRef);
-                  this.shadowCleanupRegistry.register(shadow, shadowRef); this.observe(shadow); this.injectShadowRootStyle(shadow); this.processBatch([shadow], isReEval);
-                } if (FORM_TAGS.has(currentNode.tagName) || hasDirectTextChild(currentNode)) { readQueue.add(currentNode) } currentNode = walker.nextNode();
-              }
-            } this.evaluateNodesExact(readQueue, isReEval);
+            const ignored = this.ignoredTags, immediateSyncNodes = []; for (const root of rootNodesIterable) {
+              if (!root || (root.nodeType !== 1 && root.nodeType !== 11) || !root.isConnected) { continue } if (this.processingLockSet.has(root)) { continue }
+              if (!isReEval && (rootNodesIterable.length >= 8 || root.childElementCount > 30)) { this.processingLockSet.add(root); this.processorQueue.push({ root, isReEval }) } else { immediateSyncNodes.push(root) }
+            } if (immediateSyncNodes.length > 0) {
+              const syncReadQueue = new Set(); for (const root of immediateSyncNodes) {
+                if (this.processingLockSet.has(root)) { continue } this.processingLockSet.add(root); if (FORM_TAGS.has(root.tagName) || hasDirectTextChild(root)) { syncReadQueue.add(root) }
+                const walker = document.createTreeWalker(root, 1, { acceptNode: n => (ignored.has(n.tagName) ? 2 : 1) });
+                let curr = walker.nextNode(), safetyCount = 0; while (curr && safetyCount++ < 400) {
+                  if (FORM_TAGS.has(curr.tagName) || hasDirectTextChild(curr)) { syncReadQueue.add(curr) } curr = walker.nextNode();
+                } if (curr) { this.processorQueue.push({ root, isReEval }) }
+              } if (syncReadQueue.size > 0) { this.evaluateNodesExact(syncReadQueue, isReEval); for (const node of syncReadQueue) { this.processingLockSet.delete(node) } }
+              for (const root of immediateSyncNodes) { this.processingLockSet.delete(root) }
+            } if (!this.isProcessingQueue && this.processorQueue.length > 0) {
+              this.isProcessingQueue = true; const runScheduler = () => {
+                const readQueue = new Set(), startTime = performance.now(), processedInThisChunk = [];
+                while (performance.now() - startTime < 6 && this.processorQueue.length > 0) {
+                  const { root, isReEval } = this.processorQueue.shift(); if (!root.isConnected) { this.processingLockSet.delete(root); continue }
+                  processedInThisChunk.push(root); if (FORM_TAGS.has(root.tagName) || hasDirectTextChild(root)) { readQueue.add(root) }
+                  const walker = document.createTreeWalker(root, 1, { acceptNode: n => (ignored.has(n.tagName) ? 2 : 1) });
+                  let currentNode = walker.nextNode(); while (currentNode) {
+                    if (this.processingLockSet.has(currentNode)) { currentNode = walker.nextNode(); continue } const shadow = currentNode.shadowRoot;
+                    if (shadow && !this.observedRoots.has(shadow)) {
+                      this.observedRoots.add(shadow); const shadowRef = new $.WeakRef(shadow); this.knownShadows.add(shadowRef); this.shadowCleanupRegistry.register(shadow, shadowRef);
+                      this.observe(shadow); this.injectShadowRootStyle(shadow); this.processorQueue.push({ root: shadow, isReEval });
+                    }
+                    if (FORM_TAGS.has(currentNode.tagName) || hasDirectTextChild(currentNode)) { this.processingLockSet.add(currentNode); readQueue.add(currentNode); processedInThisChunk.push(currentNode) }
+                    currentNode = walker.nextNode();
+                  }
+                } if (readQueue.size > 0) { this.evaluateNodesExact(readQueue, isReEval) }
+                for (let i = 0, l = processedInThisChunk.length; i < l; i++) { this.processingLockSet.delete(processedInThisChunk[i]) }
+                if (this.processorQueue.length > 0) { requestAnimationFrame(runScheduler) } else { this.isProcessingQueue = false }
+              }; requestAnimationFrame(runScheduler);
+            }
           }
           evaluateNodesExact(nodesIterable, isReEval) {
             const previousOverride = this.isProcessOverride; if (!this.enableBoldFix && !this.isProcessOverride) { return } if (!nodesIterable || (nodesIterable.size === 0 && !nodesIterable.length)) { return }
-            const nodes = Array_isArray(nodesIterable) ? nodesIterable : Array_from(nodesIterable), total = nodes.length; if (total === 0) { return }
-            const strategy = createMarkStrategy(BOLD_FIXER_ATTR, this.lazyload), CHUNK_SIZE = 150; let index = 0; const processChunk = () => {
-              const end = Math.min(index + CHUNK_SIZE, total), writeQueue = [], removeQueue = [], rootsToInject = new Set(); for (; index < end; index++) {
-                const el = nodes[index]; if (!el || el.nodeType !== 1 || !el.isConnected) { continue } const bold = isElementBold(el), marked = strategy.has(el);
-                if (bold) { if (!marked) { writeQueue.push(el) } } else if (marked) { removeQueue.push(el) }
-              }
-              for (let i = 0, l = removeQueue.length; i < l; ++i) { strategy.remove(removeQueue[i]) }
-              for (let i = 0, l = writeQueue.length; i < l; ++i) { const el = writeQueue[i]; strategy.add(el); const root = el.getRootNode(); if (root) { rootsToInject.add(root) } }
-              for (const root of rootsToInject) { this.injectBoldFixStyle(root) }
-              if (index < total) { if (typeof requestAnimationFrame === "function") { requestAnimationFrame(processChunk) } else { setTimeout(processChunk, 0) } } else if (!isReEval) {
-                for (let i = 0; i < total; ++i) { this.reEvalNodesQueue.add(nodes[i]) } clearTimeout(this.reEvalTimer); this.reEvalTimer = setTimeout(() => {
+            const nodes = Array_isArray(nodesIterable) ? nodesIterable : Array_from(nodesIterable), total = nodes.length; if (total === 0) { return } let index = 0;
+            const strategy = createMarkStrategy(BOLD_FIXER_ATTR, this.lazyload), processChunk = () => {
+              const chunkStartTime = performance.now(), states = []; let i = index; while (i < total && performance.now() - chunkStartTime < 4) {
+                const el = nodes[i]; if (el && el.nodeType === 1 && el.isConnected) {
+                  const bold = isElementBold(el), marked = strategy.has(el); if (!((bold && marked) || (!bold && !marked))) { states.push({ el, bold, marked }) }
+                } i++;
+              } index = i; if (states.length > 0) {
+                const writeQueue = [], removeQueue = [], rootsToInject = new Set();
+                for (let k = 0, l = states.length; k < l; ++k) { const { el, bold, marked } = states[k]; if (bold) { if (!marked) { writeQueue.push(el) } } else if (marked) { removeQueue.push(el) } }
+                for (let k = 0, l = removeQueue.length; k < l; ++k) { strategy.remove(removeQueue[k]) }
+                for (let k = 0, l = writeQueue.length; k < l; ++k) { const el = writeQueue[k]; strategy.add(el); const root = el.getRootNode(); if (root) { rootsToInject.add(root) } }
+                for (const root of rootsToInject) { this.injectBoldFixStyle(root) }
+              } if (index < total) { if (typeof requestAnimationFrame === "function") { requestAnimationFrame(processChunk) } else { setTimeout(processChunk, 4) } } else if (!isReEval) {
+                for (let k = 0; k < total; ++k) { this.reEvalNodesQueue.add(nodes[k]) } clearTimeout(this.reEvalTimer); this.reEvalTimer = setTimeout(() => {
                   const nodesToReEval = new Set(this.reEvalNodesQueue); this.reEvalNodesQueue.clear(); if (nodesToReEval.size === 0) { return }
                   const localPrevOverride = this.isProcessOverride; this.isProcessOverride = true; try { this.processBatch(nodesToReEval, true) } finally { this.isProcessOverride = localPrevOverride }
-                }, 50);
+                }, 120);
               }
             }; processChunk(); this.isProcessOverride = previousOverride;
           }
@@ -1210,7 +1222,7 @@ void (function (ctx, uctx, sctx) {
       const CoordinateOffsetAdjuster = (function () {
         const rawClientRects = Element.prototype.getClientRects, rawBoundingClientRect = Element.prototype.getBoundingClientRect,
           rawScreenCTM = SVGGraphicsElement.prototype.getScreenCTM, staticItemFunc = function (index) { return this[index] ?? null };
-        return class {
+        return class CoordinateOffsetAdjuster {
           constructor() {
             this.dummySVG = document.createElementNS("http://www.w3.org/2000/svg", "svg"); this.matrixProps = ["a", "b", "c", "d", "e", "f"];
             this.currentScale = 1; this.scrollScale = 1; this.hasPatchedProps = false; this.hasPatchedMethods = false;
@@ -1299,7 +1311,7 @@ void (function (ctx, uctx, sctx) {
               for (let i = 0; i < totalPixels; ++i) { const pixel = pixelBuffer[i]; if (pixel !== 0) { hash ^= pixel; hash = Math.imul(hash, 16777619) } } return { hash, fontWidth };
             } catch { return null }
           };
-        return class {
+        return class FontFaceSetObserver {
           constructor() { initCanvas(); originData = checkFontInternal(originFont); this.isSpoofed = null }
           checkFingerprintProtection(isFirefox) {
             if (this.isSpoofed !== null) { return this.isSpoofed } ctx.clearRect(0, 0, canvasWidth, canvasHeight); ctx.fillStyle = "#123456"; ctx.fillRect(0, 0, 50, 50);
@@ -1350,24 +1362,23 @@ void (function (ctx, uctx, sctx) {
       }
 
       const toSafeString = (() => {
-        const c = /[`{}]|url\s*\(|@import|\\x[0-9a-f]{2}|\\u[0-9a-f]{4}|([a-z][a-z0-9\s\x00-\x1F\x7F]{0,100}:)/gi, n = /[\s\x00-\x1F\x7F]+/g, // eslint-disable-line no-control-regex
-          h = /[<&]/, m = /\/\*[\s\S]*?\*\//g, e = /[\s,]+$/, b = new Set(["javascript:", "vbscript:", "data:"]); let t = null; return (s, forceSingleQuotes = false) => {
-          if (typeof s !== "string") { return "" } s = s.trim(); if (!s) { return "" } if (forceSingleQuotes) { s = s.replaceAll(/["`]/g, "'") }
-          if (h.test(s)) { try { if (!t) { t = cE("template") } t.innerHTML = tTP.createHTML(s); s = t.content.textContent || ""; t.content.textContent = "" } catch { return "" } }
-          const filter = (k, p) => { if (!p) { return "" } let r = n.test(p) ? p.replace(n, "") : p; if (/[A-Z]/.test(r)) { r = r.toLowerCase() } if (b.has(r)) { return "" } return k };
-          if (!s) { return "" } s = s.replace(m, "").replace(c, filter); return s.replace(e, "");
+        const unsafeRe = /[`{}]|url\s*\(|@import|\\x[0-9a-f]{2}|\\u[0-9a-f]{4}|([a-z][a-z0-9\s\x00-\x1F\x7F]{0,100}:)/gi, ctrlRe = /[\s\x00-\x1F\x7F]+/g, // eslint-disable-line no-control-regex
+          htmlRe = /[<&]/, commentRe = /\/\*[\s\S]*?\*\//g, tailRe = /[\s,]+$/, badProto = new Set(["javascript:", "vbscript:", "data:"]), filter = (match, proto) => {
+            if (!proto) { return "" } let clean = ctrlRe.test(proto) ? proto.replace(ctrlRe, "") : proto; if (/[A-Z]/.test(clean)) clean = clean.toLowerCase(); return badProto.has(clean) ? "" : match;
+          }; let tpl = null; return (str, forceSingleQuotes = false) => {
+          if (typeof str !== "string") { return "" } str = str.trim(); if (!str) { return "" } if (forceSingleQuotes) { str = str.replaceAll(/["`]/g, "'") }
+          if (htmlRe.test(str)) { try { if (!tpl) tpl = cE("template"); tpl.innerHTML = tTP.createHTML(str); str = tpl.content.textContent || ""; tpl.content.textContent = "" } catch { return "" } }
+          if (!str) { return "" } return str.replace(commentRe, "").replace(unsafeRe, filter).replace(tailRe, "");
         };
       })();
 
       void (async function InitEnvironment(navigatorInfo) {
-        let currentTheme = "light"; const { engine, engineVersion, brand, creditEngine, os, source } = await getBrowserNavigatorInfo(navigatorInfo),
-          IS_REAL_BLINK = creditEngine === "Blink", IS_REAL_GECKO = creditEngine === "Gecko", IS_REAL_WEBKIT = creditEngine === "WebKit",
-          IS_CHEAT_UA = source !== "ext" && (engine !== creditEngine || (IS_REAL_BLINK && validateUserAgent(navigator.userAgentData))),
+        let currentTheme = "light"; const { engine, engineVersion, brand, creditEngine, os, source } = await getBrowserNavigatorInfo(navigatorInfo), IS_REAL_BLINK = creditEngine === "Blink",
+          IS_REAL_GECKO = creditEngine === "Gecko", IS_REAL_WEBKIT = creditEngine === "WebKit", IS_CHEAT_UA = source !== "ext" && (engine !== creditEngine || (IS_REAL_BLINK && validateUserAgent(navigator.userAgentData))),
           SERVICE_BUS = {
             __proto__: null, _services: new Map(), _queries: [],
             register(serviceName, serviceObject) {
-              this._services.set(serviceName, serviceObject);
-              this._queries = Array_filter(this._queries, query => { if (query.target === serviceName) { query.resolve(serviceObject); return false } return true });
+              this._services.set(serviceName, serviceObject); this._queries = Array_filter(this._queries, query => { if (query.target === serviceName) { query.resolve(serviceObject); return false } return true });
             },
             unregister(serviceName) {
               if (!this._services.has(serviceName)) { return false } const service = this._services.get(serviceName);
@@ -1400,14 +1411,14 @@ void (function (ctx, uctx, sctx) {
         })(SERVICE_BUS);
 
         const { dataManager, INIT_VALUE } = await SERVICE_BUS.get("InitData"), cipher = new SecureCipherSuite(decrypt(SECURE_KEY)), styleManager = new SmartStyleManager(), init = await cipher.inspect(SOURCE, RC2, dataManager),
-          { defaultKey, localKey, privateKey } = init.search(null) ?? Object_create(null), productValue = defaultKey * localKey * privateKey; SERVICE_BUS.unregister("InitData");
-        if (!productValue) { autoInitNotice(); return } initRootMarker(); if (await SERVICE_BUS.get("hasRootMarker")) { GMaddMenu(`\ud83d\udea8 ${i18n.t("Redundant")}`, reload); return } SERVICE_BUS.unregister("hasRootMarker");
+          { defaultKey, localKey, privateKey } = init.search(null) ?? Object_create(null), productValue = defaultKey * localKey * privateKey; SERVICE_BUS.unregister("InitData"); if (!productValue) { autoInitNotice(); return }
+        initRootMarker(); if (await SERVICE_BUS.get("hasRootMarker")) { GMaddMenu(`\ud83d\udea8 ${i18n.t("Redundant")}`, reload); return SERVICE_BUS.destroy() } SERVICE_BUS.unregister("hasRootMarker");
 
         void (async function consoleWelcome(bus) {
           if (!CUR_WINDOW_TOP) { return } if (compareVersion({ BLINK: 90, GECKO: 84, WEBKIT: 16.4, more: false })) { error(i18n.t("Incompatible")); return }
           const [configure, savedData] = await Promise.all([dataManager.get(CONFIGURE), bus.get("ProcessSavedData")]), { excludeIndex, value: { domainIndex } } = savedData;
           if (GMcontextMode) { warn(i18n.t("RunMode")) } if (excludeIndex !== -1) { info(i18n.t("ToRerender", { h: CUR_HOST_NAME })); return }
-          if (configure.globalDisable && domainIndex === -1) { info(i18n.t("GlobalDisable")); return } info(`${i18n.t("ModuleLoaded", { v: GMscritpVersion })}`);
+          if (configure.globalDisable && domainIndex === -1) { info(i18n.t("GlobalDisable")); return } info(`${i18n.t("ModuleLoaded", { v: GMscriptVersion })}`);
         })(SERVICE_BUS);
 
         void (async function ProcessSavedData(bus) {
@@ -1620,7 +1631,7 @@ void (function (ctx, uctx, sctx) {
               "zh-CN": { NewTitle: "欢迎使用与温馨提示", NewContent: "首次运行将使用内置默认配置进行渲染，<strong>若初始视觉效果不完美属正常现象</strong>。请根据您的显示器和浏览器偏好，在『字体渲染设置』中调整参数以获得最佳视觉效果。", UpdateTitle: "🎉 恭喜您，新版本已准备就绪！", UpdateContent: "<p>我们为您带来了新的版本更新！本次升级包含新功能、性能优化与问题修复，旨在为您提供更流畅的使用体验。</p><p>欢迎点击下方链接查看详细更新日志。</p>", Changelog: "[查看 v{version} 更新日志]", CloseTips: "不再显示此更新提示", CloseTipTitle: "更新提示已关闭", CloseTipContent: "<p>系统此后将不再主动为您推送新版本的更新提示。</p><p>若日后需要重新获取新功能与优化动态，可随时前往“<strong>高级核心配置设置</strong>”中重新开启。</p>", RemoteDone: "云端数据同步成功 ({length})", Hash: "index.html#字体渲染自用脚本-font-renderinguserjs", Close: "关闭" },
               "zh-TW": { NewTitle: "歡迎使用與溫馨提示", NewContent: "首次執行將使用內建預設設定進行轉譯，<strong>若初始視覺效果不完美屬正常現象</strong>。請根據您的顯示器與瀏覽器偏好，在「字型渲染設定」中調整參數以獲得最佳視覺效果。", UpdateTitle: "🎉 恭喜您，新版本已準備就緒！", UpdateContent: "<p>我們為您帶來了新的版本更新！本次升級包含新功能、效能最佳化與問題修復，旨在為您提供更流暢的使用體驗。</p><p>歡迎點擊下方連結查看詳細更新記錄。</p>", Changelog: "[查看 v{version} 更新記錄]", CloseTips: "不再顯示此更新提示", CloseTipTitle: "更新提示已關閉", CloseTipContent: "<p>系統此後將不再主動為您推送新版本的更新提示。</p><p>若日後需要重新獲取新功能與最佳化動態，可隨時前往「<strong>進階核心組態設定</strong>」中重新開啟。</p>", RemoteDone: "雲端資料同步成功 ({length})", Hash: "index.html#字体渲染自用脚本-font-renderinguserjs", Close: "關閉" }
             }, i18n = new I18n(languagePacks, getLanguage("zh-CN"), "en-US"), openUpdateNoticePanel = () => {
-              const html = `<div class="form-group">${i18n.t("UpdateContent")}<p class="changglog"><button data-action="view-changlog" class="btn btn-changelog">📝&nbsp;${i18n.t("Changelog", { version: GMscritpVersion })}</button></p></div><div class="btn-box"><button data-action="close-updateTip" class="btn btn-extra">${i18n.t("CloseTips")}</button><button data-action="close" class="btn">${i18n.t("Close")}</button></div>`,
+              const html = `<div class="form-group">${i18n.t("UpdateContent")}<p class="changglog"><button data-action="view-changlog" class="btn btn-changelog">📝&nbsp;${i18n.t("Changelog", { version: GMscriptVersion })}</button></p></div><div class="btn-box"><button data-action="close-updateTip" class="btn btn-extra">${i18n.t("CloseTips")}</button><button data-action="close" class="btn">${i18n.t("Close")}</button></div>`,
                 css = `dialog{min-width:450px;top:200px}.dialog-header{background: #754ff3}.form-group *{text-shadow:0 0 1px #7d7d7d40!important}.form-group p{margin:0;padding:3px;line-height:150%;color:#4b0082}.btn-box{display:flex;gap:8px;justify-content:flex-end;margin:12px 0 0}button.btn-changelog{color:#555}`,
                 win = new DialogPanelController({ id: randomString(6, "alpha"), type: "dialog", html, css, styleManager }); win.setTitle(i18n.t("UpdateTitle"));
               addListener(win, "action:view-changlog:click", () => { GMopenInTab(`${GMhomepage}${i18n.t("Hash")}`, false); win.close() });
@@ -1629,8 +1640,8 @@ void (function (ctx, uctx, sctx) {
                 openSimpleDialog(i18n.t("CloseTipTitle"), i18n.t("CloseTipContent"), "dialog", false, false, "#b91515");
               }); win.mount();
             }; bus.unregister("simpleDialog"); if (savedVersion === void 0) { openSimpleDialog(i18n.t("NewTitle"), i18n.t("NewContent"), "dialog", true, false, "#5c9507") } else
-            if (savedVersion !== GMscritpVersion) { if (!configure.isCloseTip) { openUpdateNoticePanel() } } else { return }
-          await dataManager.set(CONFIGURE, { ...configure, curVersion: GMscritpVersion }); const rawRules = await RenderRuleManager.fetchRules(decrypt(RENDER_RULES_URL));
+            if (savedVersion !== GMscriptVersion) { if (!configure.isCloseTip) { openUpdateNoticePanel() } } else { return }
+          await dataManager.set(CONFIGURE, { ...configure, curVersion: GMscriptVersion }); const rawRules = await RenderRuleManager.fetchRules(decrypt(RENDER_RULES_URL));
           if (rawRules) { await dataManager.set(REMOTERENDERDATA, rawRules, { isStringify: false }); info(i18n.t("RemoteDone", { length: rawRules.length })) }
         })(SERVICE_BUS);
 
@@ -1646,11 +1657,11 @@ void (function (ctx, uctx, sctx) {
 
           async function openControlPanel() {
             const languagePacks = {
-                "en-US": { Name: getMetaValue("name:en"), Lagend: "Font Rendering Settings", HelpTitle: "Click to open help documentation (v{v})", Path: "../wiki/Font-Rendering-(Customized)", SelectFonts: "Selected Fonts:", ClearAll: "Clear All", FontRewrite: "Font Rewrite", FingerPrinting: "Browser fingerprinting protection may limit local fonts detection. ", SetFont: "Set Font, Please Select:", InstallMoreFont: "Install fonts from our standard library, make your font list selection more diverse.", DefaultON: "（ON*）", UnknowFont: "Unkown Font", FontSmooth: "Font Smooth", FontSize: "Font Scaling", FontStroke: "Font Stroke", FontShadow: "Font Shadow", FixVP: "Fix VPU", FixBold: "Fix Bold", Rendered: "Rendered Elements", Unrendered: "Unrendered Elements", RenderedTitle: "Important data is read-only by default. Double-click to unlock and edit.", RenderedPH: "Please modify default values with caution to avoid rendering issues.", FixShadow: "Font Shadow Fixer", FixLazyload: "Use Lazyload Fixer", FixShadowText: "Fixes bold style shadow rendering issues in Chrome 123.0+. Disabled by default.", CurrentFont: "Current: {font}", FixLazyloadText: "Lazy load fix utility. Disabled by default. Enable only if style fail or script conflict.", FixSelection: "Text Selection Fixer", FixSelectionText: "Fixes text selection blur from font stroke or font shadow. Enabled by default.", InvalidData: "No data available", UnrenrenderedPH: `If you plan to use custom English monospaced fonts, do not delete "pre, pre *, code, code *" lightly.`, SearchPH: "Enter keywords to search", CustomFontTitle: "Double-click to open the custom font adding tool.", GarbledTitle: "Double-click to view solutions for garbled text, font ghosting, or layout glitches.", CustomMonoTitle: "Double-click to open Custom English Monospace Font Settings Tool.", FontRewriteData: "Double-click to edit custom font override data.", FontScaleData: "Double-click to edit site scaling fix data.", FontFixViewport:"If font scaling causes layout issues, please check 'Fix VPU'", FontFixBold:"If bold text blurs due to excessive thickness, please check 'Fix Bold'.", FontCanvas:"To render text inside Canvas elements, please check 'Canvas'", NoMatchedFont: "No matching fonts found", SiteDefault: "Website Font", Save: "Save", Preview: "Prvw", ClickToDo: "Left-click to recheck permissions or fonts; right-click to dismiss" },
-                "zh-CN": { Name: getMetaValue("name:zh-CN"), Lagend: "字体渲染参数设置", HelpTitle: "单击打开帮助文档 (v{v})", Path: `../wiki/${encodeURIComponent("字体渲染（自用脚本）")}`, SelectFonts: "已选定的字体：", ClearAll: "清空全部", SetFont: "设置字体，请选择：", FontRewrite: "字体重写", FingerPrinting: "您的浏览器处于指纹隐私保护状态，可能会影响本地字体检测。", InstallMoreFont: "建议下载内置字库中预设的字体，让您的字体列表选择更加丰富多元。", DefaultON: "（默认开启*）", FontSmooth: "字体平滑", FontSize: "字体缩放比例", FontStroke: "字体描边粗细", FontShadow: "字体阴影大小", FixVP: "视口修正", FixBold: "粗体修正", Canvas: "渲染画布", Rendered: "需要渲染的元素标签", Unrendered: "排除渲染的元素标签", RenderedTitle: "核心数据默认只读，双击可解锁编辑", RenderedPH: "请谨慎修改默认值，以免导致渲染失效。", UnrenrenderedPH: "如需使用自定义英文等宽字体，请谨慎删除『pre, pre *, code, code *』", FixShadow: "附加阴影样式修正", FixLazyload: "使用延迟加载修正", Reset: "重置", FixShadowText: "用于修正 Chromium 123.0+ 粗体样式附加阴影的渲染异常，默认关闭。", FixLazyloadText: "延迟加载修正程序，默认关闭。仅在样式加载异常或产生执行冲突时开启。", FixSelection: "修复文本选择效果", FixSelectionText: "用于修复由于应用字体描边或阴影，导致文本选中时显示不清晰的问题，默认开启。", Close: "关闭", CustomFontTitle: "双击打开自定义字体添加工具", GarbledTitle: "双击查看文字乱码、字体重影、样式错乱的解决方案", CustomMonoTitle: "双击打开自定义英文等宽字体设定工具", FontRewriteData: "双击编辑自定义字体重写数据", FontScaleData: "双击编辑站点缩放修正设置数据", FontFixViewport:"若开启字体缩放导致页面元素错位，请开启“视口修正”", FontFixBold:"若粗体文本过于厚重导致字迹模糊，请开启“粗体修正”", FontCanvas:"若需渲染 Canvas 内部文本，请勾选“渲染画布”", Backup: "备份", UnknowFont: "未知字体", CurrentFont: "当前字体：{font}", InvalidData: "字体源未包含有效的字体信息", NoMatchedFont: "未找到匹配的字体", SearchPH: "输入关键字搜索字体", SiteDefault: "网站默认字体", Save: "保存", Preview: "预览", ClickToDo: "左键点击重新检测权限或字体数据；右键点击关闭提示" },
-                "zh-TW": { Name: getMetaValue("name:zh-TW"), Lagend: "字型渲染參數設定", HelpTitle: "點擊查看說明文件 (v{v})", Path: `../wiki/${encodeURIComponent("字体渲染（自用脚本）")}`, SelectFonts: "已選定的字型：", ClearAll: "清空全部", SetFont: "設定字型，請選擇：", FontRewrite: "字型覆寫", FingerPrinting: "您的瀏覽器處於指紋隱私保護狀態，可能會影響本地字型偵測。", InstallMoreFont: "建議下載內建字庫中預設的字型，讓您的字型列表選擇更加豐富多元。", DefaultON: "（預設開啟*）", FontSmooth: "字型平滑", FontSize: "字型縮放比例", FontStroke: "字型描邊粗細", FontShadow: "字型陰影大小", FixVP: "視口修正", FixBold: "粗體修正", Canvas: "轉譯畫布", Rendered: "需要轉譯的元素標籤", Unrendered: "排除轉譯的元素標籤", RenderedTitle: "核心資料預設唯讀，雙擊可解鎖編輯", RenderedPH: "請謹慎修改預設值，以免導致轉譯失效。", UnrenrenderedPH: "如需使用自訂英文等寬字型，請謹慎刪除「pre, pre *, code, code *」", FixShadow: "附加陰影樣式修正", FixLazyload: "使用延遲載入修正", Reset: "重設", FixShadowText: "用於修正 Chromium 123.0+ 粗體樣式附加陰影的轉譯異常，預設關閉。", FixLazyloadText: "延遲載入修正程式，預設關閉。僅在樣式載入異常或產生執行衝突時開啟。", FixSelection: "修復文字選取效果", FixSelectionText: "用於修復因套用字型描邊或陰影，導致文字選取時顯示不清晰的問題，預設開啓。", Close: "關閉", CustomFontTitle: "雙擊開啟自訂字型新增工具", GarbledTitle: "雙擊查看文字亂碼、字型重影、樣式錯亂的解決方案", CustomMonoTitle: "雙擊開啟自訂英文等寬字型設定工具", FontRewriteData: "雙擊編輯自訂字型覆寫資料", FontScaleData: "雙擊編輯網站縮放修正資料", FontFixViewport:"若開啟字型縮放導致頁面元素錯位，請開啟「視口修正」", FontFixBold:"若粗體字型過于厚重導致字跡模糊，請開啟「粗體修正」", FontCanvas:"若需渲染 Canvas 內部文字，請勾選「渲染畫布」", Backup: "備份", UnknowFont: "未知字型", CurrentFont: "目前字型：{font}", InvalidData: "字型源未包含有效的字型資訊", NoMatchedFont: "未找到符合的字型", SearchPH: "輸入關鍵字搜尋字型", SiteDefault: "網站預設字型", Save: "儲存", Preview: "預覽", ClickToDo: "左键點擊重新檢測權限或字型資料；右鍵點擊關閉提示" }
+                "en-US": { Name: getMetaValue("name:en"), Lagend: "Font Rendering Settings", HelpTitle: "Click to open help documentation (v{v})", Path: "../wiki/Font-Rendering-(Customized)", SelectFonts: "Selected Fonts:", ClearAll: "Clear All", FontRewrite: "Font Rewrite", FingerPrinting: "Browser fingerprinting protection may limit local fonts detection. ", SetFont: "Set Font, Please Select:", InstallMoreFont: "Install fonts from our standard library, make your font list selection more diverse.", DefaultON: "（ON*）", UnknowFont: "Unkown Font", FontSmooth: "Font Smooth", FontSize: "Font Scaling", FontStroke: "Font Stroke", FontShadow: "Font Shadow", FixVP: "Fix VPU", FixBold: "Fix Bold", Rendered: "Rendered Elements", Unrendered: "Unrendered Elements", RenderedTitle: "Important data is read-only by default. Double-click to unlock and edit.", RenderedPH: "Please modify default values with caution to avoid rendering issues.", FixShadow: "Font Shadow Fixer", FixLazyload: "Use Lazyload Fixer", FixShadowText: "Fixes bold style shadow rendering issues in Chrome 123.0+. Disabled by default.", CurrentFont: "Current: {font}", FixLazyloadText: "Lazy load fix utility. Disabled by default. Enable only if style fail or script conflict.", FixSelection: "Text Selection Fixer", FixSelectionText: "Fixes text selection blur from font stroke or font shadow. Enabled by default.", InvalidData: "No data available", UnrenrenderedPH: `If you plan to use custom English monospaced fonts, do not delete "pre, pre *, code, code *" lightly.`, SearchPH: "Enter keywords to search", CustomFontTitle: "Double-click to open the custom font adding tool.", GarbledTitle: "Double-click to view solutions for garbled text, font ghosting, or layout glitches.", CustomMonoTitle: "Double-click to open Custom English Monospace Font Settings Tool.", FontRewriteData: "Double-click to edit custom font override data.", FontScaleData: "Double-click to edit site scaling fix data.", FontFixViewport: "If font scaling causes layout issues, please check 'Fix VPU'", FontFixBold: "If bold text blurs due to excessive thickness, please check 'Fix Bold'.", FontCanvas: "To render text inside Canvas elements, please check 'Canvas'", NoMatchedFont: "No matching fonts found", SiteDefault: "Website Font", Save: "Save", Preview: "Prvw", ClickToDo: "Left-click to recheck permissions or fonts; right-click to dismiss" },
+                "zh-CN": { Name: getMetaValue("name:zh-CN"), Lagend: "字体渲染参数设置", HelpTitle: "单击打开帮助文档 (v{v})", Path: `../wiki/${encodeURIComponent("字体渲染（自用脚本）")}`, SelectFonts: "已选定的字体：", ClearAll: "清空全部", SetFont: "设置字体，请选择：", FontRewrite: "字体重写", FingerPrinting: "您的浏览器处于指纹隐私保护状态，可能会影响本地字体检测。", InstallMoreFont: "建议下载内置字库中预设的字体，让您的字体列表选择更加丰富多元。", DefaultON: "（默认开启*）", FontSmooth: "字体平滑", FontSize: "字体缩放比例", FontStroke: "字体描边粗细", FontShadow: "字体阴影大小", FixVP: "视口修正", FixBold: "粗体修正", Canvas: "渲染画布", Rendered: "需要渲染的元素标签", Unrendered: "排除渲染的元素标签", RenderedTitle: "核心数据默认只读，双击可解锁编辑", RenderedPH: "请谨慎修改默认值，以免导致渲染失效。", UnrenrenderedPH: "如需使用自定义英文等宽字体，请谨慎删除『pre, pre *, code, code *』", FixShadow: "附加阴影样式修正", FixLazyload: "使用延迟加载修正", Reset: "重置", FixShadowText: "用于修正 Chromium 123.0+ 粗体样式附加阴影的渲染异常，默认关闭。", FixLazyloadText: "延迟加载修正程序，默认关闭。仅在样式加载异常或产生执行冲突时开启。", FixSelection: "修复文本选择效果", FixSelectionText: "用于修复由于应用字体描边或阴影，导致文本选中时显示不清晰的问题，默认开启。", Close: "关闭", CustomFontTitle: "双击打开自定义字体添加工具", GarbledTitle: "双击查看文字乱码、字体重影、样式错乱的解决方案", CustomMonoTitle: "双击打开自定义英文等宽字体设定工具", FontRewriteData: "双击编辑自定义字体重写数据", FontScaleData: "双击编辑站点缩放修正设置数据", FontFixViewport: "若开启字体缩放导致页面元素错位，请开启“视口修正”", FontFixBold: "若粗体文本过于厚重导致字迹模糊，请开启“粗体修正”", FontCanvas: "若需渲染 Canvas 内部文本，请勾选“渲染画布”", Backup: "备份", UnknowFont: "未知字体", CurrentFont: "当前字体：{font}", InvalidData: "字体源未包含有效的字体信息", NoMatchedFont: "未找到匹配的字体", SearchPH: "输入关键字搜索字体", SiteDefault: "网站默认字体", Save: "保存", Preview: "预览", ClickToDo: "左键点击重新检测权限或字体数据；右键点击关闭提示" },
+                "zh-TW": { Name: getMetaValue("name:zh-TW"), Lagend: "字型渲染參數設定", HelpTitle: "點擊查看說明文件 (v{v})", Path: `../wiki/${encodeURIComponent("字体渲染（自用脚本）")}`, SelectFonts: "已選定的字型：", ClearAll: "清空全部", SetFont: "設定字型，請選擇：", FontRewrite: "字型覆寫", FingerPrinting: "您的瀏覽器處於指紋隱私保護狀態，可能會影響本地字型偵測。", InstallMoreFont: "建議下載內建字庫中預設的字型，讓您的字型列表選擇更加豐富多元。", DefaultON: "（預設開啟*）", FontSmooth: "字型平滑", FontSize: "字型縮放比例", FontStroke: "字型描邊粗細", FontShadow: "字型陰影大小", FixVP: "視口修正", FixBold: "粗體修正", Canvas: "轉譯畫布", Rendered: "需要轉譯的元素標籤", Unrendered: "排除轉譯的元素標籤", RenderedTitle: "核心資料預設唯讀，雙擊可解鎖編輯", RenderedPH: "請謹慎修改預設值，以免導致轉譯失效。", UnrenrenderedPH: "如需使用自訂英文等寬字型，請謹慎刪除「pre, pre *, code, code *」", FixShadow: "附加陰影樣式修正", FixLazyload: "使用延遲載入修正", Reset: "重設", FixShadowText: "用於修正 Chromium 123.0+ 粗體樣式附加陰影的轉譯異常，預設關閉。", FixLazyloadText: "延遲載入修正程式，預設關閉。僅在樣式載入異常或產生執行衝突時開啟。", FixSelection: "修復文字選取效果", FixSelectionText: "用於修復因套用字型描邊或陰影，導致文字選取時顯示不清晰的問題，預設開啓。", Close: "關閉", CustomFontTitle: "雙擊開啟自訂字型新增工具", GarbledTitle: "雙擊查看文字亂碼、字型重影、樣式錯亂的解決方案", CustomMonoTitle: "雙擊開啟自訂英文等寬字型設定工具", FontRewriteData: "雙擊編輯自訂字型覆寫資料", FontScaleData: "雙擊編輯網站縮放修正資料", FontFixViewport: "若開啟字型縮放導致頁面元素錯位，請開啟「視口修正」", FontFixBold: "若粗體字型過于厚重導致字跡模糊，請開啟「粗體修正」", FontCanvas: "若需渲染 Canvas 內部文字，請勾選「渲染畫布」", Backup: "備份", UnknowFont: "未知字型", CurrentFont: "目前字型：{font}", InvalidData: "字型源未包含有效的字型資訊", NoMatchedFont: "未找到符合的字型", SearchPH: "輸入關鍵字搜尋字型", SiteDefault: "網站預設字型", Save: "儲存", Preview: "預覽", ClickToDo: "左键點擊重新檢測權限或字型資料；右鍵點擊關閉提示" }
               }, i18n = new I18n(languagePacks, getLanguage("zh-CN"), "en-US"), incompatible = compareVersion({ GECKO: 126, more: null }) || isRawContent,
-              html = `<fieldset><legend><span>${i18n.t("Lagend")}</span><span class="help anchor-help tooltip" data-tooltip="${i18n.t("HelpTitle", { v:GMscritpVersion })}" data-current-anchor="--help" data-action="launch-help"><span class="rotation" height="24" width="24"><svg version="1.1" xmlns="http://www.w3.org/2000/svg" width="48px" height="48px" viewBox="0,0,255.99431,255.99431"><g transform="scale(0.5,0.5)"><path d="M504.1,256c0,-137 -111.1,-248.1 -248.1,-248.1c-137,0 -248.1,111.1 -248.1,248.1c0,137 111.1,248.1 248.1,248.1c137,0 248.1,-111.1 248.1,-248.1z" fill="#67a5df"/><path d="M146.1,181.5c0,-13.9 4.5,-28 13.4,-42.3c8.9,-14.3 22,-26.1 39.1,-35.5c17.1,-9.4 37.1,-14.1 60,-14.1c21.2,0 40,3.9 56.2,11.8c16.3,7.8 28.8,18.5 37.7,32c8.9,13.5 13.3,28.1 13.3,43.9c0,12.5 -2.5,23.4 -7.6,32.7c-5.1,9.4 -11.1,17.5 -18,24.3c-7,6.8 -19.4,18.3 -37.5,34.4c-5,4.5 -9,8.5 -12,12c-3,3.4 -5.2,6.6 -6.7,9.4c-1.5,2.9 -2.6,5.7 -3.4,8.6c-0.8,2.9 -2,7.9 -3.6,15.1c-2.8,15.2 -11.5,22.9 -26.1,22.9c-7.6,0 -14,-2.5 -19.2,-7.5c-5.2,-5 -7.8,-12.4 -7.8,-22.2c0,-12.3 1.9,-23 5.7,-32c3.8,-9 8.9,-16.9 15.2,-23.7c6.3,-6.8 14.8,-14.9 25.5,-24.3c9.4,-8.2 16.1,-14.4 20.3,-18.6c4.2,-4.2 7.7,-8.8 10.5,-14c2.9,-5.1 4.3,-10.7 4.3,-16.7c0,-11.7 -4.4,-21.6 -13.1,-29.7c-8.7,-8.1 -20,-12.1 -33.7,-12.1c-16.1,0 -28,4.1 -35.6,12.2c-7.6,8.1 -14.1,20.1 -19.3,35.9c-5,16.6 -14.4,24.8 -28.3,24.8c-8.2,0 -15.1,-2.9 -20.8,-8.7c-5.6,-5.6 -8.5,-11.8 -8.5,-18.6zM253.4,422.3c-8.9,0 -16.7,-2.9 -23.4,-8.7c-6.7,-5.8 -10,-13.9 -10,-24.3c0,-9.2 3.2,-17 9.7,-23.3c6.4,-6.3 14.4,-9.4 23.7,-9.4c9.2,0 17,3.2 23.3,9.4c6.3,6.3 9.4,14.1 9.4,23.3c0,10.3 -3.3,18.3 -9.9,24.2c-6.6,5.9 -14.2,8.8 -22.8,8.8z" fill="#fff"/></g></svg></span></span></legend><div class="form-group" id="token-component-area"><div id="tags-wrapper-slot"><div id="tags-selected-area" class="hidden"><label>${i18n.t("SelectFonts")}</label><button id="btn-clear-tags" type="button">${i18n.t("ClearAll")}</button></div></div><label>${i18n.t("SetFont")}</label><input type="hidden" id="panel-selected-fonts" name="selectedFonts" data-index="0" value=""><input type="text" id="panel-tags-input" class="${fontFace ? "" : "readonly"}"${fontFace ? "" : " disabled"} autocomplete="off"><dl class="tags-dropdown hidden" id="panel-tags-dropdown"><dt class="hidden anchor-finger-print tooltip" data-current-anchor="--finger-print" data-action="redetect-font" data-tooltip="${i18n.t("ClickToDo")}"></dt><div id="panel-tags-empty-tip" class="bold hidden"></div></dl><span class="emoji anchor-add-font input-mark tooltip" data-current-anchor="--add-font" id="panel-add-font-data" data-action="launch-double" data-tooltip="${i18n.t("CustomFontTitle")}">🔔</span></div><div class="form-group form-inline"><label id="panel-rewrite-data" class="tooltip anchor-font-rewrite" data-action="launch-double" data-current-anchor="--font-rewrite" data-tooltip="${i18n.t("FontRewriteData")}">${i18n.t("FontRewrite")}</label><span class="bold">${i18n.t("DefaultON")}</span><span class="switch-container"><input type="checkbox" data-action="trigger-disabled" id="panel-rewrite-enable" data-index="1" ${fontFace ? "checked" : ""}><label for="panel-rewrite-enable" class="switch-slider"></label></span></div><div class="form-group form-inline"><label for="panel-smooth-enable">${i18n.t("FontSmooth")}</label><span class="bold">${i18n.t("DefaultON")}</span><span class="switch-container"><input type="checkbox" id="panel-smooth-enable" data-index="2" ${fontSmooth ? "checked" : ""}><label for="panel-smooth-enable" class="switch-slider"></label></span></div><div class="form-group${isFontsize && !isEditorBlocked && !incompatible ? "" : " vhidden"}"><div class="form-sub-group"><label id="panel-scale-data" class="anchor-scale-offset tooltip" data-action="launch-double" data-current-anchor="--scale-offset" data-tooltip="${i18n.t("FontScaleData")}">${i18n.t("FontSize")}</label><span class="fs12 grey bold${isFixViewport ? "" : " vhidden"}">&nbsp;(&nbsp;<span class="fs12 bold anchor-fix-vp tooltip" data-current-anchor="--fix-vp" data-tooltip="${i18n.t("FontFixViewport")}">${i18n.t("FixVP")}</span>&nbsp;<input id="fix-vpu" type="checkbox" class="small-checkbox" data-index="9"${fixViewport && fontSize !== 1 ? " checked" : fontSize === 1 ? " disabled" : ""} />)</span><input type="text" id="panel-delay-readout-scale" maxlength="5" data-index="3" value="${fontSize}"${isEditorBlocked ? " disabled" : ""} /></div><div id="font-scale" class="range"><input type="range" id="panel-delay-range-scale" min="0.8" max="2.5" step="0.001" value="${fontSize}" /><output></output><div class="rangeProgress"></div></div></div><div class="form-group"><div class="form-sub-group"><label>${i18n.t("FontStroke")}</label><span class="fs12 grey bold${isRawGreasemonkey ? " vhidden" : ""} ">&nbsp;(&nbsp;<span class="fs12 bold anchor-fix-bold tooltip" data-current-anchor="--fix-bold" data-tooltip="${i18n.t("FontFixBold")}">${i18n.t("FixBold")}</span>&nbsp;<input id="fix-bold" type="checkbox" class="small-checkbox" data-index="10"${fixStroke ? " checked" : ""}${fontStroke ? "" : " disabled"} />)</span><input type="text" id="panel-delay-readout-stroke" maxlength="5" data-index="4" value="${fontStroke}" /><div id="panel-fix-stroke-more" class="vhidden${fixStroke ? "" : " grayscale"}"><div id="panel-sub-fix-shadow"><div class="panel-sub-label"><label for="fix-shadow">${i18n.t("FixShadow")}</label><span class="switch-container"><input type="checkbox" id="fix-shadow" data-index="12"${fixShadow ? " checked" : ""}${fixStroke ? "" : " disabled"} /><label for="fix-shadow" class="switch-slider"></label></span></div><div class="panel-sub-text">${i18n.t("FixShadowText")}</div></div><div class="panel-sub-label"><label for="fix-lazyload">${i18n.t("FixLazyload")}</label><span class="switch-container"><input type="checkbox" id="fix-lazyload" data-index="13"${lazyload ? " checked" : ""}${fixStroke ? "" : " disabled"} /><label for="fix-lazyload" class="switch-slider"></label></span></div><div class="panel-sub-text">${i18n.t("FixLazyloadText")}</div><div class="panel-sub-label"><label for="fix-selection">${i18n.t("FixSelection")}</label><span class="switch-container"><input type="checkbox" id="fix-selection" data-index="14"${selection ? " checked" : ""}${fixStroke ? "" : " disabled"} /><label for="fix-selection" class="switch-slider"></label></span></div><div class="panel-sub-text">${i18n.t("FixSelectionText")}</div></div></div><div id="font-stroke" class="range"><input type="range" id="panel-delay-range-stroke" min="0" max="1" step="0.001" value="${fontStroke}"><output></output><div class="rangeProgress"></div></div></div><div class="form-group"><div class="form-sub-group"><label>${i18n.t("FontShadow")}</label><span id="panel-render-canvas" class="fs12 grey bold${isRawGreasemonkey ? " vhidden" : ""} ">&nbsp;(&nbsp;<span class="fs12 bold anchor-canvas tooltip" data-current-anchor="--canvas" data-tooltip="${i18n.t("FontCanvas")}">${i18n.t("Canvas")}</span>&nbsp;<input id="render-canvas" type="checkbox" class="small-checkbox" data-index="11"${renderCanvas ? " checked" : ""}${fontFace ? "" : " disabled"} />)</span><input type="text" id="panel-delay-readout-shadow" maxlength="4" data-index="5" value="${fontShadow}" /></div><div id="font-shadow" class="range"><input type="range" id="panel-delay-range-shadow" min="0" max="4" step="0.01" value="${fontShadow}"><output></output><div class="rangeProgress"></div></div></div><div class="form-group${fontShadow ? "" : " hidden"}" id="color-picker-component-area"><div id="picker-class-mount-point"></div></div><div class="form-group"><div class="form-sub-group"><label>${i18n.t("Rendered")}</label><span class="emoji inline-add anchor-render tooltip" data-current-anchor="--render" id="visit-garbled-solution" data-action="launch-double" data-tooltip="${i18n.t("GarbledTitle")}">🔔</span><div id="rendered-expand-switch" expand-switch="ON">\u2227</div></div><textarea id="rendered-elements" data-action="launch-double" class="readonly anchor-render-textarea tooltip" data-current-anchor="--render-textarea" data-tooltip="${i18n.t("RenderedTitle")}" data-index="7" placeholder="${i18n.t("RenderedPH")}" readonly>${fontCSS}</textarea></div><div class="form-group"><div class="form-sub-group"><label>${i18n.t("Unrendered")}</label><span class="emoji inline-add anchor-unrender tooltip" data-current-anchor="--unrender" id="panel-add-mono-data" data-action="launch-double" data-tooltip="${i18n.t("CustomMonoTitle")}">🔔</span><div id="unrendered-expand-switch" expand-switch="ON">\u2227</div></div><textarea id="unrendered-elements" data-index="8" placeholder="${i18n.t("UnrenrenderedPH")}">${fontEx}</textarea></div><div class="form-group form-inline"><button data-action="launch-reset" class="panel-btn">${i18n.t("Reset")}</button><button data-action="close" class="panel-btn">${i18n.t("Close")}</button><button data-action="launch-backup" class="panel-btn${isBackupFunction ? "" : " hidden"}">${i18n.t("Backup")}</button><button id="btn-save-data" data-action="launch-savedata" class="panel-btn">${i18n.t("Save")}</button></div></fieldset>`,
+              html = `<fieldset><legend><span>${i18n.t("Lagend")}</span><span class="help anchor-help tooltip" data-tooltip="${i18n.t("HelpTitle", { v: GMscriptVersion })}" data-current-anchor="--help" data-action="launch-help"><span class="rotation" height="24" width="24"><svg version="1.1" xmlns="http://www.w3.org/2000/svg" width="48px" height="48px" viewBox="0,0,255.99431,255.99431"><g transform="scale(0.5,0.5)"><path d="M504.1,256c0,-137 -111.1,-248.1 -248.1,-248.1c-137,0 -248.1,111.1 -248.1,248.1c0,137 111.1,248.1 248.1,248.1c137,0 248.1,-111.1 248.1,-248.1z" fill="#67a5df"/><path d="M146.1,181.5c0,-13.9 4.5,-28 13.4,-42.3c8.9,-14.3 22,-26.1 39.1,-35.5c17.1,-9.4 37.1,-14.1 60,-14.1c21.2,0 40,3.9 56.2,11.8c16.3,7.8 28.8,18.5 37.7,32c8.9,13.5 13.3,28.1 13.3,43.9c0,12.5 -2.5,23.4 -7.6,32.7c-5.1,9.4 -11.1,17.5 -18,24.3c-7,6.8 -19.4,18.3 -37.5,34.4c-5,4.5 -9,8.5 -12,12c-3,3.4 -5.2,6.6 -6.7,9.4c-1.5,2.9 -2.6,5.7 -3.4,8.6c-0.8,2.9 -2,7.9 -3.6,15.1c-2.8,15.2 -11.5,22.9 -26.1,22.9c-7.6,0 -14,-2.5 -19.2,-7.5c-5.2,-5 -7.8,-12.4 -7.8,-22.2c0,-12.3 1.9,-23 5.7,-32c3.8,-9 8.9,-16.9 15.2,-23.7c6.3,-6.8 14.8,-14.9 25.5,-24.3c9.4,-8.2 16.1,-14.4 20.3,-18.6c4.2,-4.2 7.7,-8.8 10.5,-14c2.9,-5.1 4.3,-10.7 4.3,-16.7c0,-11.7 -4.4,-21.6 -13.1,-29.7c-8.7,-8.1 -20,-12.1 -33.7,-12.1c-16.1,0 -28,4.1 -35.6,12.2c-7.6,8.1 -14.1,20.1 -19.3,35.9c-5,16.6 -14.4,24.8 -28.3,24.8c-8.2,0 -15.1,-2.9 -20.8,-8.7c-5.6,-5.6 -8.5,-11.8 -8.5,-18.6zM253.4,422.3c-8.9,0 -16.7,-2.9 -23.4,-8.7c-6.7,-5.8 -10,-13.9 -10,-24.3c0,-9.2 3.2,-17 9.7,-23.3c6.4,-6.3 14.4,-9.4 23.7,-9.4c9.2,0 17,3.2 23.3,9.4c6.3,6.3 9.4,14.1 9.4,23.3c0,10.3 -3.3,18.3 -9.9,24.2c-6.6,5.9 -14.2,8.8 -22.8,8.8z" fill="#fff"/></g></svg></span></span></legend><div class="form-group" id="token-component-area"><div id="tags-wrapper-slot"><div id="tags-selected-area" class="hidden"><label>${i18n.t("SelectFonts")}</label><button id="btn-clear-tags" type="button">${i18n.t("ClearAll")}</button></div></div><label>${i18n.t("SetFont")}</label><input type="hidden" id="panel-selected-fonts" name="selectedFonts" data-index="0" value=""><input type="text" id="panel-tags-input" class="${fontFace ? "" : "readonly"}"${fontFace ? "" : " disabled"} autocomplete="off"><dl class="tags-dropdown hidden" id="panel-tags-dropdown"><dt class="hidden anchor-finger-print tooltip" data-current-anchor="--finger-print" data-action="redetect-font" data-tooltip="${i18n.t("ClickToDo")}"></dt><div id="panel-tags-empty-tip" class="bold hidden"></div></dl><span class="emoji anchor-add-font input-mark tooltip" data-current-anchor="--add-font" id="panel-add-font-data" data-action="launch-double" data-tooltip="${i18n.t("CustomFontTitle")}">🔔</span></div><div class="form-group form-inline"><label id="panel-rewrite-data" class="tooltip anchor-font-rewrite" data-action="launch-double" data-current-anchor="--font-rewrite" data-tooltip="${i18n.t("FontRewriteData")}">${i18n.t("FontRewrite")}</label><span class="bold">${i18n.t("DefaultON")}</span><span class="switch-container"><input type="checkbox" data-action="trigger-disabled" id="panel-rewrite-enable" data-index="1" ${fontFace ? "checked" : ""}><label for="panel-rewrite-enable" class="switch-slider"></label></span></div><div class="form-group form-inline"><label for="panel-smooth-enable">${i18n.t("FontSmooth")}</label><span class="bold">${i18n.t("DefaultON")}</span><span class="switch-container"><input type="checkbox" id="panel-smooth-enable" data-index="2" ${fontSmooth ? "checked" : ""}><label for="panel-smooth-enable" class="switch-slider"></label></span></div><div class="form-group${isFontsize && !isEditorBlocked && !incompatible ? "" : " vhidden"}"><div class="form-sub-group"><label id="panel-scale-data" class="anchor-scale-offset tooltip" data-action="launch-double" data-current-anchor="--scale-offset" data-tooltip="${i18n.t("FontScaleData")}">${i18n.t("FontSize")}</label><span class="fs12 grey bold${isFixViewport ? "" : " vhidden"}">&nbsp;(&nbsp;<span class="fs12 bold anchor-fix-vp tooltip" data-current-anchor="--fix-vp" data-tooltip="${i18n.t("FontFixViewport")}">${i18n.t("FixVP")}</span>&nbsp;<input id="fix-vpu" type="checkbox" class="small-checkbox" data-index="9"${fixViewport && fontSize !== 1 ? " checked" : fontSize === 1 ? " disabled" : ""} />)</span><input type="text" id="panel-delay-readout-scale" maxlength="5" data-index="3" value="${fontSize}"${isEditorBlocked ? " disabled" : ""} /></div><div id="font-scale" class="range"><input type="range" id="panel-delay-range-scale" min="0.8" max="2.5" step="0.001" value="${fontSize}" /><output></output><div class="rangeProgress"></div></div></div><div class="form-group"><div class="form-sub-group"><label>${i18n.t("FontStroke")}</label><span class="fs12 grey bold${isRawGreasemonkey ? " vhidden" : ""} ">&nbsp;(&nbsp;<span class="fs12 bold anchor-fix-bold tooltip" data-current-anchor="--fix-bold" data-tooltip="${i18n.t("FontFixBold")}">${i18n.t("FixBold")}</span>&nbsp;<input id="fix-bold" type="checkbox" class="small-checkbox" data-index="10"${fixStroke ? " checked" : ""}${fontStroke ? "" : " disabled"} />)</span><input type="text" id="panel-delay-readout-stroke" maxlength="5" data-index="4" value="${fontStroke}" /><div id="panel-fix-stroke-more" class="vhidden${fixStroke ? "" : " grayscale"}"><div id="panel-sub-fix-shadow"><div class="panel-sub-label"><label for="fix-shadow">${i18n.t("FixShadow")}</label><span class="switch-container"><input type="checkbox" id="fix-shadow" data-index="12"${fixShadow ? " checked" : ""}${fixStroke ? "" : " disabled"} /><label for="fix-shadow" class="switch-slider"></label></span></div><div class="panel-sub-text">${i18n.t("FixShadowText")}</div></div><div class="panel-sub-label"><label for="fix-lazyload">${i18n.t("FixLazyload")}</label><span class="switch-container"><input type="checkbox" id="fix-lazyload" data-index="13"${lazyload ? " checked" : ""}${fixStroke ? "" : " disabled"} /><label for="fix-lazyload" class="switch-slider"></label></span></div><div class="panel-sub-text">${i18n.t("FixLazyloadText")}</div><div class="panel-sub-label"><label for="fix-selection">${i18n.t("FixSelection")}</label><span class="switch-container"><input type="checkbox" id="fix-selection" data-index="14"${selection ? " checked" : ""}${fixStroke ? "" : " disabled"} /><label for="fix-selection" class="switch-slider"></label></span></div><div class="panel-sub-text">${i18n.t("FixSelectionText")}</div></div></div><div id="font-stroke" class="range"><input type="range" id="panel-delay-range-stroke" min="0" max="1" step="0.001" value="${fontStroke}"><output></output><div class="rangeProgress"></div></div></div><div class="form-group"><div class="form-sub-group"><label>${i18n.t("FontShadow")}</label><span id="panel-render-canvas" class="fs12 grey bold${isRawGreasemonkey ? " vhidden" : ""} ">&nbsp;(&nbsp;<span class="fs12 bold anchor-canvas tooltip" data-current-anchor="--canvas" data-tooltip="${i18n.t("FontCanvas")}">${i18n.t("Canvas")}</span>&nbsp;<input id="render-canvas" type="checkbox" class="small-checkbox" data-index="11"${renderCanvas ? " checked" : ""}${fontFace ? "" : " disabled"} />)</span><input type="text" id="panel-delay-readout-shadow" maxlength="4" data-index="5" value="${fontShadow}" /></div><div id="font-shadow" class="range"><input type="range" id="panel-delay-range-shadow" min="0" max="4" step="0.01" value="${fontShadow}"><output></output><div class="rangeProgress"></div></div></div><div class="form-group${fontShadow ? "" : " hidden"}" id="color-picker-component-area"><div id="picker-class-mount-point"></div></div><div class="form-group"><div class="form-sub-group"><label>${i18n.t("Rendered")}</label><span class="emoji inline-add anchor-render tooltip" data-current-anchor="--render" id="visit-garbled-solution" data-action="launch-double" data-tooltip="${i18n.t("GarbledTitle")}">🔔</span><div id="rendered-expand-switch" expand-switch="ON">\u2227</div></div><textarea id="rendered-elements" data-action="launch-double" class="readonly anchor-render-textarea tooltip" data-current-anchor="--render-textarea" data-tooltip="${i18n.t("RenderedTitle")}" data-index="7" placeholder="${i18n.t("RenderedPH")}" readonly>${fontCSS}</textarea></div><div class="form-group"><div class="form-sub-group"><label>${i18n.t("Unrendered")}</label><span class="emoji inline-add anchor-unrender tooltip" data-current-anchor="--unrender" id="panel-add-mono-data" data-action="launch-double" data-tooltip="${i18n.t("CustomMonoTitle")}">🔔</span><div id="unrendered-expand-switch" expand-switch="ON">\u2227</div></div><textarea id="unrendered-elements" data-index="8" placeholder="${i18n.t("UnrenrenderedPH")}">${fontEx}</textarea></div><div class="form-group form-inline"><button data-action="launch-reset" class="panel-btn">${i18n.t("Reset")}</button><button data-action="close" class="panel-btn">${i18n.t("Close")}</button><button data-action="launch-backup" class="panel-btn${isBackupFunction ? "" : " hidden"}">${i18n.t("Backup")}</button><button id="btn-save-data" data-action="launch-savedata" class="panel-btn">${i18n.t("Save")}</button></div></fieldset>`,
               css = `dialog{animation:dialogScaleIn .25s cubic-bezier(.16,1,.3,1);box-shadow:0 20px 40px #0000001f,0 5px 15px #00000014;background:#f0f6ff;border:none;border-radius:12px;bottom:auto;display:flex;flex-direction:column;left:auto;max-height:calc(100vh - 40px);max-width:90vw;min-width:314px;position:fixed;right:20px;top:20px;transform:translate(var(--x,0),var(--y,0));width:min-content;will-change:transform}.dialog-header{background:#67a5df;padding:10px 20px}.dialog-body{margin:2px;padding:4px 6px 6px 6px;scrollbar-color:auto}.dialog-body input:not([type=range],[type=checkbox],[type=button]):focus,textarea:focus{box-shadow:inset 0 1px 3px #0000001a,0 0 6px #52a8ec99;outline:0}fieldset{background:#f0f6ff;border:2px groove #67a5df;border-radius:10px;display:flex;flex-direction:column;gap:4px}legend{border:none;border-radius:6px;margin:0;padding:0 8px;position:relative;width:fit-content}legend span{color:#8b0000;font-size:14px;font-weight:700}legend .help{cursor:help;display:inline-block;margin:0 0 0 8px;position:relative;vertical-align:middle}legend .help .rotation{animation:rotation 6s linear infinite;display:block;height:24px;margin:0;padding:0;position:relative;-webkit-transform:rotate(1turn);transform-origin:center 50% 0;width:24px}legend .help svg{fill:#67a5df;height:24px;overflow:hidden;vertical-align:initial;width:24px}@keyframes rotation{0%{-webkit-transform:rotate(0)}to{-webkit-transform:rotate(1turn)}}#tags-selected-area{align-items:center;display:flex;justify-content:space-between;margin:4px 0}#btn-clear-tags{background:0 0;border:1px solid #487baf;border-radius:4px;color:#487baf;cursor:pointer;font-size:12px;margin:0 2px 0 0;padding:2px 8px}#panel-tags-input{background:#fafafa;border:2px solid #67a5df;border-radius:6px;box-sizing:border-box;cursor:text;height:40px;margin:0;outline:0;overflow:hidden;padding:1px 36px 1px 0;text-indent:10px;text-overflow:ellipsis;width:100%}#panel-tags-input::placeholder{color:#3699;font:normal 600 16px/100% sans-serif}.selected-tags-panel{animation:fadeIn .25s ease-out;background:0 0;border:2px solid #67a5df;border-radius:6px;display:flex;flex-wrap:wrap;gap:4px;margin-bottom:4px;padding:4px}.tag-item{align-items:center;background:#67a5df;border:1px solid #67a5df;border-radius:4px;box-shadow:0 1px 2px #0000000d;color:#fff;cursor:pointer;display:inline-flex;font-size:14px;font-weight:500;gap:6px;padding:4px 10px;transition:all .2s;user-select:none}#btn-clear-tags:hover,.tag-item:hover{background:#fff1f0;border-color:#ff4d4f;color:#ff4d4f}.tag-item:after{content:"✖";font-size:10px;opacity:.6}.tags-dropdown{background:#fff;border:2px solid #67a5df;border-radius:6px;box-shadow:0 4px 12px #00000026;box-sizing:content-box;display:block;left:0;margin:0;max-height:312px;overflow-y:auto;overflow-x:hidden;padding:4px 0;position:absolute;right:0;top:100%;scrollbar-color:auto;overscroll-behavior:contain;scroll-behavior:smooth;white-space:nowrap;z-index:99999}.dialog-body::-webkit-scrollbar,dl::-webkit-scrollbar{height:6px;width:6px;scrollbar-color:auto}::-webkit-scrollbar-thumb{background:#487baf;border-radius:10px}::-webkit-scrollbar-thumb:hover{background:#67a5df}::-webkit-scrollbar-track{background:#efefef;border-radius:10px;box-shadow:inset 2px 2px 4px #67a5df}.tags-dropdown dt{all:initial;background:#e51111;border:1px solid #e51111;color:#efea11;cursor:progress;display:block;font-size:15px;line-height:150%;position:sticky;top:-4px;margin:-4px 0 -1px;padding:6px 8px;word-break:break-all}.tags-dropdown dd{box-sizing:border-box;color:#262626;cursor:pointer;display:block;font-size:22px;font-weight:400;margin:1px 0;max-width:100%;min-width:100%;overflow-x:hidden;padding:8px 8px 8px 14px;text-overflow:ellipsis;transition:background .3s}.tags-dropdown dd:hover{background:#67a5df;color:#fefefe}.input-mark{cursor:pointer;height:0;left:-8px;margin:0 0 0 auto;padding:0;position:relative;text-align:center;top:-37px;width:24px}#panel-rewrite-data:hover,#panel-scale-data:hover{color:#8b0000;cursor:pointer}#font-scale{--step:0.001;--min:0.8;--max:2.5;--value:${fontSize}}#font-stroke{--step:0.001;--min:0;--max:1;--value:${fontStroke}}#font-shadow{--step:0.01;--min:0;--max:4;--value:${fontShadow}}.form-sub-group{align-items:center;display:flex;flex-direction:row;gap:0;justify-content:space-between}.form-sub-group input[type=checkbox]{appearance:none;cursor:pointer;display:inline-block;height:0;margin:0 2px 0 0;vertical-align:text-bottom;width:0}.form-sub-group input[type=text]{background:#fafafa;border:2px solid #67a5df;border-radius:4px;box-sizing:border-box;color:#111;font-family:Anton,Impact,serif!important;font-size:16px;font-weight:400;height:32px;margin:0 6px 0 auto;outline:0;padding:0;text-align:center;text-indent:0;width:56px}.form-sub-group input[type=checkbox].small-checkbox{appearance:none;cursor:pointer;display:inline-block;height:14px;margin:0 2px 0 0;vertical-align:text-bottom;width:14px}.form-sub-group input[type=checkbox].small-checkbox:after{background:#aaa;border-radius:3px;color:#fff;content:"✗";display:inline-block;font-size:10px;font-weight:700;height:14px;line-height:14px;margin:0;padding:0;position:relative;text-align:center;top:0;vertical-align:top;width:14px}.form-sub-group input[type=checkbox][disabled].small-checkbox:after{color:#dc143c}.form-sub-group input[type=checkbox].small-checkbox:checked:after{background:#65a0db;border:0!important;color:#fff;content:"✓";font-size:12px;font-weight:700;line-height:14px}#panel-tags-empty-tip{color:#55779699;padding:12px;text-align:center}#rendered-expand-switch,#unrendered-expand-switch{border:2px double #67a5df;border-radius:4px;box-sizing:border-box;color:#0a68c1;font-size:16px;margin:0 1px 2px auto;padding:1px 5px}#rendered-expand-switch:hover,#unrendered-expand-switch:hover{cursor:pointer;-webkit-user-select:none;user-select:none}.inline-add{cursor:pointer;display:block;margin:0 0 0 4px}#rendered-elements,#unrendered-elements{border:2px solid #67a5df;border-radius:6px;box-sizing:border-box;color:#0b5b9c;cursor:auto;display:block;font:normal 600 14px/150% var(--fr-shared-monospaced)!important;height:78px;margin:0;min-height:78px;min-width:100%;outline:0;padding:5px;resize:auto;width:100%;word-break:break-all}#rendered-elements::-webkit-scrollbar,#unrendered-elements::-webkit-scrollbar{height:6px;width:6px}#rendered-elements::placeholder,#unrendered-elements::placeholder{color:#555;font:normal 400 14px/150% var(--fr-shared-fontfamily);opacity:.85}#unrendered-elements{background:#fafafa}.panel-btn{background:none #67a5df;border:2px solid #6ba7e0;border-radius:6px;box-sizing:border-box;color:#fff!important;cursor:pointer;font:normal 600 14px/150% var(--fr-shared-fontfamily)!important;height:35px;margin:0 4px 0 0;min-height:35px;min-width:60px;padding:5px 10px;width:auto}#panel-fix-stroke-more{background:#f0f6ff;border:2px solid #67a5df;border-radius:6px;color:#333;left:auto;opacity:.92;padding:6px 10px 10px;position:absolute;top:32px;z-index:9999}.panel-sub-label{align-items:center;display:flex;justify-content:space-around}.panel-sub-text{color:#808287;font-size:12px;font-weight:400;line-height:180%;margin:0;padding:0 2px;word-break:break-word}#btn-save-data{margin:0 0 0 auto}.panel-btn.preview{background:coral;border-color:coral}.anim{animation:jiggle 1.8s ease-in infinite;background:#dc143c;border:2px solid #dc143c}.anchor-help{anchor-name:--help}dt.anchor-finger-print{anchor-name:--finger-print}.anchor-add-font{anchor-name:--add-font}.anchor-font-rewrite{anchor-name:--font-rewrite}.anchor-scale-offset{anchor-name:--scale-offset}.anchor-fix-vp{anchor-name:--fix-vp}.anchor-fix-bold{anchor-name:--fix-bold}.anchor-canvas{anchor-name:--canvas}.anchor-render{anchor-name:--render}.anchor-unrender{anchor-name:--unrender}.anchor-render-textarea{anchor-name:--render-textarea}@keyframes jiggle{48%,62%{transform:scale(1)}50%{transform:scale(1.1,.9)}56%{transform:scale(.9,1.1) translateY(-5px)}59%{transform:scale(1) translateY(-3px)}}@-moz-document url-prefix(){.dialog-body,dl,textarea{scrollbar-color:#8e9bb1 #f1f0f012!important;scrollbar-width:thin}}`,
               initStateValue = [fontSelect, fontFace, fontSmooth, Number(fontSize) === 1 ? "OFF" : Number(fontSize).toFixed(3), Number(fontStroke) === 0 ? "OFF" : Number(fontStroke).toFixed(3),
                 Number(fontShadow) === 0 ? "OFF" : Number(fontShadow).toFixed(2), shadowColor, fontCSS, fontEx, fixViewport, fixStroke, renderCanvas, fixShadow, lazyload, selection],
@@ -2103,7 +2114,7 @@ void (function (ctx, uctx, sctx) {
                     if (rawValue) { decryptedData[key] = JSON_parse(decrypt(rawValue)) } else { decryptedData[key] = void 0 }
                 } if (isNaN(backupDate) || backupDate >= Date.now() || code.search(parsedData.db_R) === -1) { throw new Error("Invalid Data Error") }
                 const keys = await GMlistValues(); await Promise.allSettled(Array_map(keys, key => dataManager.delete(key)));
-                const writePromises = [dataManager.set(FONTSET, decryptedData.db_1), dataManager.set(EXCLUDESITES, decryptedData.db_2), dataManager.set(DOMAINFONTSET, decryptedData.db_3), dataManager.set(CUSTOMFONTLIST, decryptedData.db_4), dataManager.set(CONFIGURE, { ...decryptedData.db_5, curVersion: GMscritpVersion, rebuild: void 0 }), dataManager.set(MONOFONTLIST, decryptedData.db_6), dataManager.set(MONOSITERULES, decryptedData.db_7), dataManager.set(MONOFEATURE, decryptedData.db_8), dataManager.set(FONTSCALEFIX, decryptedData.db_9), dataManager.set(FONTOVERRIDE, decryptedData.db_10)], content = `<p class="indigo">${i18n.t("RestoreOk")}</p>`;
+                const writePromises = [dataManager.set(FONTSET, decryptedData.db_1), dataManager.set(EXCLUDESITES, decryptedData.db_2), dataManager.set(DOMAINFONTSET, decryptedData.db_3), dataManager.set(CUSTOMFONTLIST, decryptedData.db_4), dataManager.set(CONFIGURE, { ...decryptedData.db_5, curVersion: GMscriptVersion, rebuild: void 0 }), dataManager.set(MONOFONTLIST, decryptedData.db_6), dataManager.set(MONOSITERULES, decryptedData.db_7), dataManager.set(MONOFEATURE, decryptedData.db_8), dataManager.set(FONTSCALEFIX, decryptedData.db_9), dataManager.set(FONTOVERRIDE, decryptedData.db_10)], content = `<p class="indigo">${i18n.t("RestoreOk")}</p>`;
                 await Promise.all(writePromises); fileContent = null; parsedData = null; win.close(); await openFetchRemoteDataPanel(i18n.t("RestoreOkTitle"), content, "#4c0459");
               } catch (e) { error(`File Backup Restore:`, e.message); openSimpleDialog(i18n.t("DataErrorTitle"), i18n.t("DataErrorContent"), "prompt", false, false, "#b22222") }
             }); win.mount();
@@ -2494,8 +2505,7 @@ void (function (ctx, uctx, sctx) {
         function validateUserAgent(uad) { return ($.isSecureContext && !uad) || (uad && Object_toString(uad) !== "[object NavigatorUAData]") }
       })(sessionStorage.getItem(NAVIGATORINFO));
 
-    })((function trustedTypesPolicy() {
-      const policyOptions = { createHTML: h => h, createScript: s => s, createScriptURL: u => u };
+    })((function trustedTypesPolicy(policyOptions) {
       if (typeof ctx.trustedTypes?.createPolicy !== "function") { return typeof ctx.cloneInto === "function" ? ctx.cloneInto(policyOptions, ctx, { cloneFunctions: true }) : policyOptions }
       const trustedTypes = ctx.trustedTypes, originalCreatePolicy = trustedTypes.createPolicy.bind(trustedTypes), policyName = trustedTypes.defaultPolicy?.name ?? (CUR_HOST_NAME.endsWith("bing.com") ? "rwflyoutDefault" : "default"),
         defaultPolicy = trustedTypes.defaultPolicy ?? originalCreatePolicy(policyName, policyOptions), createPolicyWrapper = (name, options) => { if (name === policyName) { return defaultPolicy } return originalCreatePolicy(name, options) };
@@ -2505,7 +2515,7 @@ void (function (ctx, uctx, sctx) {
         if (ctx.TrustedTypePolicyFactory?.prototype) { ctx.TrustedTypePolicyFactory.prototype.createPolicy = exportFn(createPolicyWrapper, ctx.TrustedTypePolicyFactory.prototype) }
         if (!GMcontextMode && uctx.TrustedTypePolicyFactory?.prototype) { uctx.TrustedTypePolicyFactory.prototype.createPolicy = exportFn(createPolicyWrapper, uctx.TrustedTypePolicyFactory.prototype) }
       } catch (e) { warn(i18n.t("TrustedHTML"), e.message) } return defaultPolicy;
-    })());
+    })({ createHTML: h => h, createScript: s => s, createScriptURL: u => u }));
   })(ctx,
     (function buildSafeMethodsLibrary(window, sandboxWindow) {
       const MAP = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", DECODE = new Uint8Array(256), MAP_CODES = new Uint8Array(64); for (let i = 0; i < 64; ++i) { DECODE[MAP.charCodeAt(i)] = i; MAP_CODES[i] = MAP.charCodeAt(i) } const decoder = new TextDecoder(), safeWin = sandboxWindow, safeMethods = safeWin.Object.create(null), call = safeWin.Function.prototype.call, bind = safeWin.Function.prototype.bind, uncurry = bind.bind(call), localConstructors = { Object, Function, Array, String, JSON, Reflect };
